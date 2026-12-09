@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "868379126336",
+    "project_id": "seedly-7375f",
+    "storage_bucket": "seedly-7375f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:868379126336:android:11e6364878d0e9470acda5",
+        "android_client_info": {
+          "package_name": "com.seedly.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBFILGo_deG4_JE8ZfhW9ste59DX7KMrQI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
