@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Cài đặt</string>
+    <string name="settings_appearance">GIAO DIỆN</string>
+    <string name="settings_dark">Giao diện tối</string>
+    <string name="settings_dark_sub">Dịu mắt hơn vào buổi tối</string>
+    <string name="settings_color">Màu chủ đạo</string>
+    <string name="settings_color_sub">Chọn màu bạn thích</string>
+    <string name="settings_notifications">THÔNG BÁO</string>
+    <string name="settings_reminder">Nhắc nhở hằng ngày</string>
+    <string name="settings_reminder_sub">Đặt giờ nhắc mỗi ngày</string>
+    <string name="settings_streak">Nhắc thói quen sắp mất chuỗi</string>
+    <string name="settings_streak_sub">Nhắc bạn duy trì nhịp độ</string>
+    <string name="settings_sound">Âm thanh</string>
+    <string name="settings_sound_sub">Âm thanh khi có lời nhắc</string>
+    <string name="settings_custom">TÙY CHỈNH</string>
+    <string name="settings_week">Ngày bắt đầu tuần</string>
+    <string name="settings_monday">Thứ Hai</string>
+    <string name="settings_sunday">Chủ nhật</string>
+    <string name="settings_language">Ngôn ngữ</string>
+    <string name="settings_timezone">Múi giờ</string>
+    <string name="settings_system_zone">Theo máy</string>
+    <string name="settings_about">THÔNG TIN</string>
+    <string name="settings_account">Tài khoản</string>
+    <string name="settings_not_signed_in">Chưa đăng nhập</string>
+    <string name="settings_team">Nhóm thực hiện</string>
+    <string name="settings_team_value">Tên nhóm và thành viên</string>
+    <string name="settings_version">Phiên bản</string>
+    <string name="settings_close">Đóng</string>
+    <string name="settings_nav_home">Trang chủ</string>
+    <string name="settings_nav_list">Danh sách</string>
+    <string name="settings_nav_stats">Thống kê</string>
+</resources>
