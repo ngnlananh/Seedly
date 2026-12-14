@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">APPEARANCE</string>
+    <string name="settings_dark">Dark mode</string>
+    <string name="settings_dark_sub">Easier on the eyes at night</string>
+    <string name="settings_color">Accent color</string>
+    <string name="settings_color_sub">Pick your favorite</string>
+    <string name="settings_notifications">NOTIFICATIONS</string>
+    <string name="settings_reminder">Daily reminder</string>
+    <string name="settings_reminder_sub">Set a time for each day</string>
+    <string name="settings_streak">Streak alerts</string>
+    <string name="settings_streak_sub">Helps you keep going</string>
+    <string name="settings_sound">Sound</string>
+    <string name="settings_sound_sub">Play a sound with reminders</string>
+    <string name="settings_custom">PREFERENCES</string>
+    <string name="settings_week">First day of week</string>
+    <string name="settings_monday">Monday</string>
+    <string name="settings_sunday">Sunday</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_timezone">Time zone</string>
+    <string name="settings_system_zone">Device default</string>
+    <string name="settings_about">ABOUT</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_not_signed_in">Not signed in</string>
+    <string name="settings_team">Our team</string>
+    <string name="settings_team_value">Team name and members</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_nav_home">Home</string>
+    <string name="settings_nav_list">List</string>
+    <string name="settings_nav_stats">Stats</string>
+</resources>
