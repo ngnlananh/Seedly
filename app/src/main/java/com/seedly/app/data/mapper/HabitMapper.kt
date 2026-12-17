@@ -16,7 +16,8 @@ fun HabitEntity.toDomain(): Habit = Habit(
     targetCount = targetCount,
     isArchived = isArchived,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    startDay = startDay
 )
 
 fun Habit.toEntity(isSynced: Boolean = false): HabitEntity = HabitEntity(
@@ -31,7 +32,8 @@ fun Habit.toEntity(isSynced: Boolean = false): HabitEntity = HabitEntity(
     isArchived = isArchived,
     createdAt = createdAt,
     updatedAt = updatedAt,
-    isSynced = isSynced
+    isSynced = isSynced,
+    startDay = startDay
 )
 
 fun HabitLogEntity.toDomain(): HabitLog = HabitLog(

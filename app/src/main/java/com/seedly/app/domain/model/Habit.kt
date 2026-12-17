@@ -14,5 +14,6 @@ data class Habit(
     val targetCount: Int = 1,
     val isArchived: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val startDay: Long? = null
 )

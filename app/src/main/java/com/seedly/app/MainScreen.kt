@@ -21,9 +21,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -34,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -42,6 +41,7 @@ import androidx.navigation.compose.rememberNavController
 import com.seedly.app.domain.model.AuthState
 import com.seedly.app.settings.AppSettings
 import com.seedly.app.ui.home.HomeScreen
+import com.seedly.app.ui.home.HomeViewModel
 import com.seedly.app.settings.SettingsScreen
 
 private enum class Tab(val route: String, val label: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
@@ -60,10 +60,11 @@ fun MainScreen(
 ) {
     val nav = rememberNavController()
     val current = nav.currentBackStackEntryAsState().value?.destination?.route
-    var activitySheetOpen by rememberSaveable { mutableStateOf(false) }
+    val homeViewModel: HomeViewModel = hiltViewModel()
+    val activityEditor by homeViewModel.editor.collectAsStateWithLifecycle()
 
     Scaffold(
-        modifier = if (activitySheetOpen && current == Tab.HOME.route) Modifier.blur(2.dp) else Modifier,
+        modifier = if (activityEditor != null && current == Tab.HOME.route) Modifier.blur(2.dp) else Modifier,
         bottomBar = {
             SeedlyNavigationBar(current) { tab ->
                 nav.navigate(tab.route) {
@@ -79,7 +80,7 @@ fun MainScreen(
             startDestination = Tab.HOME.route,
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
         ) {
-            composable(Tab.HOME.route) { HomeScreen(activitySheetOpen) { activitySheetOpen = it } }
+            composable(Tab.HOME.route) { HomeScreen(homeViewModel, activityEditor, settings.zone) }
             composable(Tab.LIST.route) { Placeholder(R.string.settings_nav_list) }
             composable(Tab.STATS.route) { Placeholder(R.string.settings_nav_stats) }
             composable(Tab.SETTINGS.route) { SettingsScreen(settings, onChange, authState, onSignOut) }
