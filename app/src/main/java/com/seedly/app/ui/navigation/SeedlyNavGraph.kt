@@ -14,13 +14,16 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.seedly.app.MainScreen
 import com.seedly.app.domain.model.AuthState
+import com.seedly.app.settings.AppSettings
 import com.seedly.app.ui.auth.AuthScreen
 import com.seedly.app.ui.auth.AuthViewModel
-import com.seedly.app.ui.home.HomeScreen
 
 @Composable
 fun SeedlyNavGraph(
+    settings: AppSettings,
+    onSettingsChange: ((AppSettings) -> AppSettings) -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     authViewModel: AuthViewModel = hiltViewModel()
@@ -88,7 +91,9 @@ fun SeedlyNavGraph(
         }
 
         composable(Screen.Home.route) {
-            HomeScreen(
+            MainScreen(
+                settings = settings,
+                onChange = onSettingsChange,
                 authState = authState,
                 onSignOut = authViewModel::onSignOut
             )

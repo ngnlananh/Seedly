@@ -33,7 +33,11 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
             }
             AppSettingsTheme(settings) {
-                SeedlyNavGraph(modifier = Modifier.fillMaxSize())
+                SeedlyNavGraph(
+                    settings = settings,
+                    onSettingsChange = settingsViewModel::update,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }

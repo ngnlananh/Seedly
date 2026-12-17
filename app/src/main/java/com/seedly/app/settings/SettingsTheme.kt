@@ -7,6 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -20,13 +21,17 @@ private class Palette(
 
 private val Accent.palette
     get() = when (this) {
-        Accent.GREEN -> Palette(0xFF3F6B4A, 0xFF9CCB9F, 0xFFE6EFE3, 0xFF263326, 0xFFC9DDC5)
+        Accent.GREEN -> Palette(0xFF4D7C5B, 0xFFBFE0B8, 0xFFE8F0E6, 0xFF354B3A, 0xFFC9DDC4)
         Accent.BLUE -> Palette(0xFF2F6482, 0xFF9BCBE8, 0xFFE1EEF5, 0xFF1F303B, 0xFFBDDBE8)
         Accent.ORANGE -> Palette(0xFF8F5524, 0xFFF2BC8F, 0xFFF9EBDF, 0xFF3A2B1F, 0xFFF0C6A4)
         Accent.PURPLE -> Palette(0xFF6A4C8C, 0xFFD0B8EA, 0xFFEFE7F6, 0xFF2F2739, 0xFFD8C7E8)
     }
 
 val Accent.swatch get() = Color(palette.swatch)
+
+internal val LocalSeedlyDark = staticCompositionLocalOf { false }
+
+internal val LocalSeedlyScrim = staticCompositionLocalOf { Color(0x85090F0B) }
 
 @Composable
 fun AppSettings.isDark(): Boolean = when (themeMode) {
@@ -39,20 +44,26 @@ fun AppSettings.isDark(): Boolean = when (themeMode) {
 @Composable
 fun AppSettingsTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val p = settings.accent.palette
-    val colors = if (settings.isDark()) {
+    val dark = settings.isDark()
+    val colors = if (dark) {
         darkColorScheme(
-            primary = Color(p.dark), onPrimary = Color(0xFF14201A),
-            secondaryContainer = Color(p.darkBox),
-            background = Color(0xFF111611), surface = Color(0xFF1A211A),
-            surfaceContainer = Color(0xFF1A211A), surfaceVariant = Color(0xFF2C362C),
-            onSurfaceVariant = Color(0xFFA9B5A6), outlineVariant = Color(0xFF2C362C)
+            primary = Color(p.dark), onPrimary = Color(0xFF19291D),
+            secondaryContainer = Color(p.darkBox), onSecondaryContainer = Color(p.dark),
+            background = Color(0xFF141C17), onBackground = Color(0xFFF0F5EF),
+            surface = Color(0xFF202B23), onSurface = Color(0xFFF0F5EF),
+            surfaceContainer = Color(0xFF29372D), surfaceVariant = Color(0xFF6F8074),
+            onSurfaceVariant = Color(0xFFB5C4B8), outline = Color(0xFF3E5043),
+            outlineVariant = Color(0xFF34453A), error = Color(0xFFF2A3A3)
         )
     } else {
         lightColorScheme(
-            primary = Color(p.light), secondaryContainer = Color(p.lightBox),
-            background = Color(0xFFF7F9F4), surface = Color.White,
-            surfaceContainer = Color.White, surfaceVariant = Color(0xFFD3DED2),
-            onSurfaceVariant = Color(0xFF5F6B5C), outlineVariant = Color(0xFFE3E8E0)
+            primary = Color(p.light), onPrimary = Color.White,
+            secondaryContainer = Color(p.lightBox), onSecondaryContainer = Color(p.light),
+            background = Color(0xFFF7F9F5), onBackground = Color(0xFF26382C),
+            surface = Color.White, onSurface = Color(0xFF26382C),
+            surfaceContainer = Color.White, surfaceVariant = Color(0xFFE2E8E1),
+            onSurfaceVariant = Color(0xFF626F66), outline = Color(0xFFE2E8E1),
+            outlineVariant = Color(0xFFE2E8E1), error = Color(0xFFA63F3F)
         )
     }
 
@@ -62,7 +73,9 @@ fun AppSettingsTheme(settings: AppSettings, content: @Composable () -> Unit) {
 
     CompositionLocalProvider(
         LocalConfiguration provides config,
-        LocalResources provides resources
+        LocalResources provides resources,
+        LocalSeedlyDark provides dark,
+        LocalSeedlyScrim provides if (dark) Color(0xB3020603) else Color(0x85090F0B)
     ) {
         MaterialTheme(colorScheme = colors, content = content)
     }

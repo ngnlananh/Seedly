@@ -23,6 +23,8 @@
     <string name="settings_about">THÔNG TIN</string>
     <string name="settings_account">Tài khoản</string>
     <string name="settings_not_signed_in">Chưa đăng nhập</string>
+    <string name="settings_sign_out">Đăng xuất</string>
+    <string name="settings_sign_in">Đăng nhập</string>
     <string name="settings_team">Nhóm thực hiện</string>
     <string name="settings_team_value">Tên nhóm và thành viên</string>
     <string name="settings_version">Phiên bản</string>
