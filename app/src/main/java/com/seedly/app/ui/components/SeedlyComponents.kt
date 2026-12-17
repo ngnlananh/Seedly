@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -33,6 +34,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.seedly.app.settings.LocalSeedlyDark
 import com.seedly.app.settings.LocalSeedlyScrim
 
@@ -67,11 +70,15 @@ fun SeedlyButton(
         enabled = enabled,
         shape = RoundedCornerShape(14.dp),
         border = border,
-        contentPadding = PaddingValues(horizontal = if (variant == ButtonVariant.PRIMARY) 18.dp else 14.dp),
+        contentPadding = PaddingValues(horizontal = when (variant) {
+            ButtonVariant.PRIMARY -> 18.dp
+            ButtonVariant.SECONDARY -> 14.dp
+            ButtonVariant.DANGER -> 16.dp
+        }),
         colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content)
     ) {
         if (leadingIcon != null) {
-            Icon(leadingIcon, null, Modifier.size(22.dp))
+            Icon(leadingIcon, null, Modifier.size(if (variant == ButtonVariant.DANGER) 17.dp else 22.dp))
             Spacer(Modifier.width(7.dp))
         }
         Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
@@ -343,11 +350,37 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = { SeedlyButton(confirmText, onConfirm, variant = ButtonVariant.DANGER) },
-        dismissButton = { SeedlyButton(cancelText, onDismiss, variant = ButtonVariant.SECONDARY) }
-    )
+    val colors = MaterialTheme.colorScheme
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+            Surface(
+                modifier = Modifier.widthIn(max = 382.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = colors.surfaceContainer,
+                shadowElevation = 12.dp
+            ) {
+                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(52.dp).background(colors.error.copy(alpha = 0.12f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.DeleteForever, null, Modifier.size(22.dp), tint = colors.error)
+                    }
+                    Text(
+                        title, Modifier.padding(top = 14.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        message, Modifier.padding(top = 8.dp, bottom = 20.dp),
+                        color = colors.onSurfaceVariant, fontSize = 11.sp, lineHeight = 18.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SeedlyButton(cancelText, onDismiss, Modifier.weight(1f), variant = ButtonVariant.SECONDARY)
+                        SeedlyButton(confirmText, onConfirm, Modifier.weight(1f), variant = ButtonVariant.DANGER)
+                    }
+                }
+            }
+        }
+    }
 }

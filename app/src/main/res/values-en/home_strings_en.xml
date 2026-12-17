@@ -18,6 +18,7 @@
     <string name="activity_name_error">Enter an activity name.</string>
     <string name="activity_due_date">Due date</string>
     <string name="activity_due_time">Due time</string>
+    <string name="activity_clear_time">Clear time</string>
     <string name="activity_no_time">No due time</string>
     <string name="activity_priority">Priority</string>
     <string name="activity_icon">Icon</string>
@@ -65,4 +66,21 @@
         <item>Pink</item>
         <item>Purple</item>
     </string-array>
+    <string name="activity_edit_task">Edit task</string>
+    <string name="activity_edit_habit">Edit habit</string>
+    <string name="activity_edit_subtitle">Update details</string>
+    <string name="activity_save_changes">Save changes</string>
+    <string name="activity_delete">Delete</string>
+    <string name="activity_delete_task_title">Delete task?</string>
+    <string name="activity_delete_habit_title">Delete habit?</string>
+    <string name="activity_delete_task_message">Are you sure you want to delete this task? This action cannot be undone.</string>
+    <string name="activity_delete_habit_message">Are you sure you want to delete this habit? This action cannot be undone.</string>
+    <string name="activity_edit_named">Edit %1$s</string>
+    <string name="activity_days_error">Choose at least one day of the week.</string>
+    <string name="activity_no_start_date">No date selected</string>
+    <string name="activity_load_error">Could not load activities.</string>
+    <string name="activity_save_error">Could not save the activity. Try again.</string>
+    <string name="activity_delete_error">Could not delete the activity. Try again.</string>
+    <string name="activity_completion_error">Could not change the activity status.</string>
+    <string name="activity_retry">Retry</string>
 </resources>
