@@ -1,0 +1,171 @@
+package com.seedly.app.testutil
+
+import com.seedly.app.data.local.dao.HabitDao
+import com.seedly.app.data.local.dao.HabitLogDao
+import com.seedly.app.data.local.dao.TaskDao
+import com.seedly.app.data.local.entity.HabitEntity
+import com.seedly.app.data.local.entity.HabitLogEntity
+import com.seedly.app.data.local.entity.TaskEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+
+internal class FakeTaskDao : TaskDao {
+    private val tasks = MutableStateFlow<List<TaskEntity>>(emptyList())
+    var failOnObserve = false
+    var failOnInsert = false
+    var failOnUpdate = false
+    var failOnDelete = false
+    var failOnSetCompleted = false
+
+    override fun observeTasks(): Flow<List<TaskEntity>> = tasks.map { list ->
+        if (failOnObserve) error("Simulated observeTasks failure")
+        list.sortedByDescending { it.createdAt }
+    }
+
+    override suspend fun insertTask(task: TaskEntity) {
+        if (failOnInsert) error("Simulated insertTask failure")
+        tasks.value = tasks.value + task
+    }
+
+    override suspend fun updateTask(
+        id: String,
+        title: String,
+        dueDay: Long,
+        dueTimeMinutes: Int?,
+        priority: Int,
+        reminderTimeMinutes: Int?
+    ): Int {
+        if (failOnUpdate) error("Simulated updateTask failure")
+        var updated = 0
+        tasks.value = tasks.value.map { task ->
+            if (task.id == id) {
+                updated = 1
+                task.copy(
+                    title = title,
+                    dueDay = dueDay,
+                    dueTimeMinutes = dueTimeMinutes,
+                    priority = priority,
+                    reminderTimeMinutes = reminderTimeMinutes
+                )
+            } else {
+                task
+            }
+        }
+        return updated
+    }
+
+    override suspend fun setCompleted(id: String, completed: Boolean): Int {
+        if (failOnSetCompleted) error("Simulated setCompleted failure")
+        var updated = 0
+        tasks.value = tasks.value.map { task ->
+            if (task.id == id) {
+                updated = 1
+                task.copy(isCompleted = completed)
+            } else {
+                task
+            }
+        }
+        return updated
+    }
+
+    override suspend fun deleteTask(id: String) {
+        if (failOnDelete) error("Simulated deleteTask failure")
+        tasks.value = tasks.value.filterNot { it.id == id }
+    }
+
+    fun currentTasks(): List<TaskEntity> = tasks.value
+}
+
+internal class FakeHabitDao(
+    private val logDao: FakeHabitLogDao? = null
+) : HabitDao {
+    private val habits = MutableStateFlow<List<HabitEntity>>(emptyList())
+    var failOnUpsert = false
+    var failOnUpdate = false
+    var failOnDelete = false
+
+    override suspend fun upsertHabit(habit: HabitEntity) {
+        if (failOnUpsert) error("Simulated upsertHabit failure")
+        val existingIndex = habits.value.indexOfFirst { it.id == habit.id }
+        habits.value = if (existingIndex >= 0) {
+            habits.value.toMutableList().apply { set(existingIndex, habit) }
+        } else {
+            habits.value + habit
+        }
+    }
+
+    override suspend fun updateHabit(habit: HabitEntity): Int {
+        if (failOnUpdate) error("Simulated updateHabit failure")
+        val existingIndex = habits.value.indexOfFirst { it.id == habit.id }
+        if (existingIndex < 0) return 0
+        habits.value = habits.value.toMutableList().apply { set(existingIndex, habit) }
+        return 1
+    }
+
+    override suspend fun deleteHabitById(habitId: String) {
+        if (failOnDelete) error("Simulated deleteHabitById failure")
+        habits.value = habits.value.filterNot { it.id == habitId }
+        logDao?.deleteLogsForHabit(habitId)
+    }
+
+    override suspend fun updateArchivedStatus(habitId: String, archived: Boolean, updatedAt: Long) {
+        habits.value = habits.value.map { habit ->
+            if (habit.id == habitId) habit.copy(isArchived = archived, updatedAt = updatedAt, isSynced = false)
+            else habit
+        }
+    }
+
+    override fun observeActiveHabits(): Flow<List<HabitEntity>> =
+        habits.map { list -> list.filterNot { it.isArchived }.sortedByDescending { it.createdAt } }
+
+    override fun observeAllHabits(): Flow<List<HabitEntity>> =
+        habits.map { list -> list.sortedByDescending { it.createdAt } }
+
+    override fun observeHabitById(habitId: String): Flow<HabitEntity?> =
+        habits.map { list -> list.firstOrNull { it.id == habitId } }
+
+    override suspend fun getHabitById(habitId: String): HabitEntity? =
+        habits.value.firstOrNull { it.id == habitId }
+}
+
+internal class FakeHabitLogDao : HabitLogDao {
+    private val logs = MutableStateFlow<List<HabitLogEntity>>(emptyList())
+
+    override suspend fun upsertLog(log: HabitLogEntity) {
+        val index = logs.value.indexOfFirst { it.id == log.id || (it.habitId == log.habitId && it.date == log.date) }
+        logs.value = if (index >= 0) {
+            logs.value.toMutableList().apply { set(index, log) }
+        } else {
+            logs.value + log
+        }
+    }
+
+    override suspend fun updateLog(log: HabitLogEntity) {
+        logs.value = logs.value.map { if (it.id == log.id) log else it }
+    }
+
+    override suspend fun deleteLog(log: HabitLogEntity) {
+        logs.value = logs.value.filterNot { it.id == log.id }
+    }
+
+    override suspend fun deleteLogByHabitAndDate(habitId: String, date: String) {
+        logs.value = logs.value.filterNot { it.habitId == habitId && it.date == date }
+    }
+
+    fun deleteLogsForHabit(habitId: String) {
+        logs.value = logs.value.filterNot { it.habitId == habitId }
+    }
+
+    override fun observeLogsByDate(date: String): Flow<List<HabitLogEntity>> =
+        logs.map { list -> list.filter { it.date == date } }
+
+    override fun observeLogsInDateRange(startDate: String, endDate: String): Flow<List<HabitLogEntity>> =
+        logs.map { list -> list.filter { it.date in startDate..endDate }.sortedByDescending { it.date } }
+
+    override fun observeLogsForHabit(habitId: String): Flow<List<HabitLogEntity>> =
+        logs.map { list -> list.filter { it.habitId == habitId }.sortedByDescending { it.date } }
+
+    override suspend fun getLogByHabitAndDate(habitId: String, date: String): HabitLogEntity? =
+        logs.value.firstOrNull { it.habitId == habitId && it.date == date }
+}
