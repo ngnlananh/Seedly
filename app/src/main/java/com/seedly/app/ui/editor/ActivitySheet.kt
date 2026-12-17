@@ -63,7 +63,7 @@ private const val DefaultWeekdayMask = 0b0010101
 private val EveryDay = (1..7).toList()
 
 @Composable
-private fun habitColors() = if (LocalSeedlyDark.current) DarkHabitColors else LightHabitColors
+internal fun habitColors() = if (LocalSeedlyDark.current) DarkHabitColors else LightHabitColors
 
 internal fun habitIcon(name: String): ImageVector =
     HabitIcons.getOrElse(HabitIconNames.indexOf(name)) { Icons.Outlined.Eco }
@@ -112,6 +112,7 @@ internal fun ActivitySheet(
         android.R.style.Theme_Material_Light_Dialog_Alert
     }
     val colors = MaterialTheme.colorScheme
+    val dateText = date.format(ActivityDateFormat)
     val priorities = stringArrayResource(R.array.activity_priorities)
     val frequencies = stringArrayResource(R.array.activity_frequencies)
     val weekdays = stringArrayResource(R.array.activity_weekdays)
