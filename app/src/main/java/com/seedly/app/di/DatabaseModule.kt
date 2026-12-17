@@ -25,7 +25,7 @@ object DatabaseModule {
             context,
             SeedlyDatabase::class.java,
             SeedlyDatabase.DATABASE_NAME
-        ).build()
+        ).addMigrations(SeedlyDatabase.MIGRATION_1_2).build()
     }
 
     @Provides
@@ -37,4 +37,7 @@ object DatabaseModule {
     fun provideHabitLogDao(database: SeedlyDatabase): HabitLogDao {
         return database.habitLogDao()
     }
+
+    @Provides
+    fun provideTaskDao(database: SeedlyDatabase) = database.taskDao()
 }

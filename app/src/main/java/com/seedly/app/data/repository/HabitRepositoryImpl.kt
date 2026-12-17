@@ -70,6 +70,10 @@ class HabitRepositoryImpl @Inject constructor(
         habitDao.upsertHabit(habit.copy(updatedAt = now).toEntity(isSynced = false))
     }
 
+    override suspend fun updateHabit(habit: Habit): Boolean {
+        return habitDao.updateHabit(habit.copy(updatedAt = System.currentTimeMillis()).toEntity()) == 1
+    }
+
     override suspend fun deleteHabit(habitId: String) {
         habitDao.deleteHabitById(habitId)
     }

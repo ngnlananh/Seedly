@@ -28,6 +28,8 @@ interface HabitRepository {
 
     suspend fun upsertHabit(habit: Habit)
 
+    suspend fun updateHabit(habit: Habit): Boolean
+
     suspend fun deleteHabit(habitId: String)
 
     suspend fun archiveHabit(habitId: String, archived: Boolean)

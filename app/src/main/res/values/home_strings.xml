@@ -18,6 +18,7 @@
     <string name="activity_name_error">Hãy nhập tên hoạt động nhé.</string>
     <string name="activity_due_date">Ngày đến hạn</string>
     <string name="activity_due_time">Giờ đến hạn</string>
+    <string name="activity_clear_time">Bỏ giờ</string>
     <string name="activity_no_time">Không có giờ hạn</string>
     <string name="activity_priority">Độ ưu tiên</string>
     <string name="activity_icon">Biểu tượng</string>
@@ -65,4 +66,21 @@
         <item>Hồng</item>
         <item>Tím</item>
     </string-array>
+    <string name="activity_edit_task">Chỉnh sửa công việc</string>
+    <string name="activity_edit_habit">Chỉnh sửa thói quen</string>
+    <string name="activity_edit_subtitle">Cập nhật thông tin</string>
+    <string name="activity_save_changes">Lưu thay đổi</string>
+    <string name="activity_delete">Xóa</string>
+    <string name="activity_delete_task_title">Xóa công việc?</string>
+    <string name="activity_delete_habit_title">Xóa thói quen?</string>
+    <string name="activity_delete_task_message">Bạn có chắc chắn muốn xóa công việc này? Hành động này không thể hoàn tác.</string>
+    <string name="activity_delete_habit_message">Bạn có chắc chắn muốn xóa thói quen này? Hành động này không thể hoàn tác.</string>
+    <string name="activity_edit_named">Chỉnh sửa %1$s</string>
+    <string name="activity_days_error">Chọn ít nhất một ngày trong tuần.</string>
+    <string name="activity_no_start_date">Chưa chọn ngày</string>
+    <string name="activity_load_error">Không tải được danh sách hoạt động.</string>
+    <string name="activity_save_error">Không lưu được hoạt động. Hãy thử lại.</string>
+    <string name="activity_delete_error">Không xóa được hoạt động. Hãy thử lại.</string>
+    <string name="activity_completion_error">Không cập nhật được trạng thái hoạt động.</string>
+    <string name="activity_retry">Thử lại</string>
 </resources>
