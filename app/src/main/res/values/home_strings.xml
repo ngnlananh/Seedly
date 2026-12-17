@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_add">Thêm hoạt động</string>
+    <string name="home_name">Tên hoạt động</string>
+    <string name="home_done">Đã hoàn thành</string>
+    <string name="home_not_done">Chưa hoàn thành</string>
+    <string name="home_empty">Chưa có hoạt động nào. Bấm + để thêm.</string>
+    <string name="activity_sheet_subtitle">Gieo thêm một hạt mầm</string>
+    <string name="activity_task">Công việc</string>
+    <string name="activity_habit">Thói quen</string>
+    <string name="activity_cancel">Hủy</string>
+    <string name="activity_add_task">Thêm công việc</string>
+    <string name="activity_add_habit">Thêm thói quen</string>
+    <string name="activity_task_name">Tên công việc</string>
+    <string name="activity_habit_name">Tên thói quen</string>
+    <string name="activity_task_hint">Bạn cần làm gì?</string>
+    <string name="activity_habit_hint">Bạn muốn duy trì thói quen gì?</string>
+    <string name="activity_name_error">Hãy nhập tên hoạt động nhé.</string>
+    <string name="activity_due_date">Ngày đến hạn</string>
+    <string name="activity_due_time">Giờ đến hạn</string>
+    <string name="activity_no_time">Không có giờ hạn</string>
+    <string name="activity_priority">Độ ưu tiên</string>
+    <string name="activity_icon">Biểu tượng</string>
+    <string name="activity_color">Màu sắc</string>
+    <string name="activity_start_date">Ngày bắt đầu</string>
+    <string name="activity_frequency">Tần suất</string>
+    <string name="activity_reminder">Nhắc nhở</string>
+    <string name="activity_reminder_description">Nhận lời nhắc đúng thời điểm</string>
+    <string name="activity_reminder_time">Thời gian nhắc</string>
+    <string name="home_empty_title">Bắt đầu từ một hạt mầm</string>
+    <string name="home_empty_message">Thêm công việc hoặc thói quen để bắt đầu hành trình của bạn.</string>
+    <string-array name="activity_priorities">
+        <item>Thấp</item>
+        <item>Trung bình</item>
+        <item>Cao</item>
+    </string-array>
+    <string-array name="activity_frequencies">
+        <item>Hằng ngày</item>
+        <item>Các ngày trong tuần</item>
+    </string-array>
+    <string-array name="activity_weekdays">
+        <item>T2</item>
+        <item>T3</item>
+        <item>T4</item>
+        <item>T5</item>
+        <item>T6</item>
+        <item>T7</item>
+        <item>CN</item>
+    </string-array>
+    <string-array name="activity_icons">
+        <item>Đọc sách</item>
+        <item>Uống nước</item>
+        <item>Tập luyện</item>
+        <item>Ngủ</item>
+        <item>Thiền</item>
+        <item>Học tập</item>
+        <item>Đi bộ</item>
+        <item>Cây xanh</item>
+    </string-array>
+    <string-array name="activity_colors">
+        <item>Xanh lá</item>
+        <item>Xanh lam</item>
+        <item>Vàng</item>
+        <item>Cam</item>
+        <item>Hồng</item>
+        <item>Tím</item>
+    </string-array>
+</resources>

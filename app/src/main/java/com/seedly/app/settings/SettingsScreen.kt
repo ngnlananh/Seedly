@@ -1,12 +1,10 @@
 package com.seedly.app.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -28,13 +26,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.google.firebase.auth.FirebaseAuth
 import com.seedly.app.R
+import com.seedly.app.ui.components.SeedlyCard
+import com.seedly.app.ui.components.SeedlyListItem
+import com.seedly.app.ui.components.SeedlySwitch
 import java.time.DayOfWeek
 
 @Composable
 fun SettingsScreen(
     s: AppSettings,
-    onChange: ((AppSettings) -> AppSettings) -> Unit,
-    showBottomBar: Boolean = true
+    onChange: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val context = LocalContext.current
     val version = remember {
@@ -46,7 +46,7 @@ fun SettingsScreen(
         "", "Asia/Ho_Chi_Minh", "Asia/Bangkok", "Asia/Tokyo", "Europe/London", "America/New_York"
     )
 
-    Scaffold(bottomBar = { if (showBottomBar) BottomBar() }) { padding ->
+    Scaffold { padding ->
         Column(
             Modifier
                 .fillMaxSize()
@@ -81,16 +81,17 @@ fun SettingsScreen(
                 ) {
                     val hour = s.reminderMinutes / 60
                     val minute = s.reminderMinutes % 60
-                    OutlinedButton(
-                        contentPadding = PaddingValues(horizontal = 10.dp),
-                        onClick = {
-                            TimePickerDialog(context, { _, h, m ->
-                                onChange { it.copy(reminderMinutes = h * 60 + m) }
-                            }, hour, minute, true).show()
-                        }
-                    ) { Text("%02d:%02d".format(hour, minute), fontSize = 12.sp) }
-                    Spacer(Modifier.width(8.dp))
-                    AppSwitch(s.dailyReminder) { on -> onChange { it.copy(dailyReminder = on) } }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            onClick = {
+                                TimePickerDialog(context, { _, h, m ->
+                                    onChange { it.copy(reminderMinutes = h * 60 + m) }
+                                }, hour, minute, true).show()
+                            }
+                        ) { Text("%02d:%02d".format(hour, minute), fontSize = 12.sp) }
+                        AppSwitch(s.dailyReminder) { on -> onChange { it.copy(dailyReminder = on) } }
+                    }
                 }
                 HorizontalDivider()
                 SettingRow(
@@ -196,12 +197,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp)
     )
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        content = content
-    )
+    SeedlyCard(content = content)
 }
 
 @Composable
@@ -210,38 +206,14 @@ private fun SettingRow(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
-    trailing: @Composable RowScope.() -> Unit
+    trailing: @Composable () -> Unit
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .size(36.dp)
-                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(title, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
-            Text(
-                subtitle, fontSize = 12.sp, lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        trailing()
-    }
+    SeedlyListItem(title, modifier, supporting = subtitle, leadingIcon = icon, trailing = trailing)
 }
 
 @Composable
 private fun AppSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        thumbContent = { Spacer(Modifier.size(SwitchDefaults.IconSize)) }
-    )
+    SeedlySwitch(checked, onCheckedChange)
 }
 
 @Composable
@@ -271,24 +243,4 @@ private fun ColorDots(current: Accent, onSelect: (Accent) -> Unit) {
 @Composable
 private fun Chevron() {
     Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
-}
-
-@Composable
-private fun BottomBar() {
-    val items = listOf(
-        text(R.string.settings_nav_home) to Icons.Outlined.Home,
-        text(R.string.settings_nav_list) to Icons.Outlined.Checklist,
-        text(R.string.settings_nav_stats) to Icons.Outlined.BarChart,
-        text(R.string.settings_title) to Icons.Outlined.Settings
-    )
-    NavigationBar {
-        items.forEachIndexed { index, (label, icon) ->
-            NavigationBarItem(
-                selected = index == 3,
-                onClick = {}, // chưa điều hướng
-                icon = { Icon(icon, contentDescription = null) },
-                label = { Text(label) }
-            )
-        }
-    }
 }

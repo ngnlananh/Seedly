@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_add">Add activity</string>
+    <string name="home_name">Activity name</string>
+    <string name="home_done">Done</string>
+    <string name="home_not_done">Not done</string>
+    <string name="home_empty">No activities yet. Tap + to add one.</string>
+    <string name="activity_sheet_subtitle">Plant another seed</string>
+    <string name="activity_task">Task</string>
+    <string name="activity_habit">Habit</string>
+    <string name="activity_cancel">Cancel</string>
+    <string name="activity_add_task">Add task</string>
+    <string name="activity_add_habit">Add habit</string>
+    <string name="activity_task_name">Task name</string>
+    <string name="activity_habit_name">Habit name</string>
+    <string name="activity_task_hint">What do you need to do?</string>
+    <string name="activity_habit_hint">What habit do you want to build?</string>
+    <string name="activity_name_error">Enter an activity name.</string>
+    <string name="activity_due_date">Due date</string>
+    <string name="activity_due_time">Due time</string>
+    <string name="activity_no_time">No due time</string>
+    <string name="activity_priority">Priority</string>
+    <string name="activity_icon">Icon</string>
+    <string name="activity_color">Color</string>
+    <string name="activity_start_date">Start date</string>
+    <string name="activity_frequency">Frequency</string>
+    <string name="activity_reminder">Reminder</string>
+    <string name="activity_reminder_description">Get a reminder at the right time</string>
+    <string name="activity_reminder_time">Reminder time</string>
+    <string name="home_empty_title">Start with a seed</string>
+    <string name="home_empty_message">Add a task or habit to start your journey.</string>
+    <string-array name="activity_priorities">
+        <item>Low</item>
+        <item>Medium</item>
+        <item>High</item>
+    </string-array>
+    <string-array name="activity_frequencies">
+        <item>Every day</item>
+        <item>Days of the week</item>
+    </string-array>
+    <string-array name="activity_weekdays">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
+    <string-array name="activity_icons">
+        <item>Reading</item>
+        <item>Water</item>
+        <item>Workout</item>
+        <item>Sleep</item>
+        <item>Meditation</item>
+        <item>Study</item>
+        <item>Walking</item>
+        <item>Plant</item>
+    </string-array>
+    <string-array name="activity_colors">
+        <item>Green</item>
+        <item>Blue</item>
+        <item>Yellow</item>
+        <item>Orange</item>
+        <item>Pink</item>
+        <item>Purple</item>
+    </string-array>
+</resources>
