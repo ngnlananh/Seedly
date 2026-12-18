@@ -1,6 +1,8 @@
 package com.seedly.app.di
 
+import com.seedly.app.data.repository.AuthRepositoryImpl
 import com.seedly.app.data.repository.HabitRepositoryImpl
+import com.seedly.app.domain.repository.AuthRepository
 import com.seedly.app.domain.repository.HabitRepository
 import dagger.Binds
 import dagger.Module
@@ -17,4 +19,10 @@ abstract class RepositoryModule {
     abstract fun bindHabitRepository(
         impl: HabitRepositoryImpl
     ): HabitRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAuthRepository(
+        impl: AuthRepositoryImpl
+    ): AuthRepository
 }

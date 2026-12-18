@@ -1,0 +1,61 @@
+package com.seedly.app.data.remote
+
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.UserProfileChangeRequest
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class FirebaseAuthDataSource @Inject constructor(
+    private val firebaseAuth: FirebaseAuth
+) {
+    val authStateFlow: Flow<FirebaseUser?> = callbackFlow {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            trySend(auth.currentUser)
+        }
+        firebaseAuth.addAuthStateListener(listener)
+        trySend(firebaseAuth.currentUser)
+        awaitClose {
+            firebaseAuth.removeAuthStateListener(listener)
+        }
+    }
+
+    val currentUser: FirebaseUser?
+        get() = firebaseAuth.currentUser
+
+    suspend fun signInWithEmail(email: String, password: String): FirebaseUser {
+        val result = firebaseAuth.signInWithEmailAndPassword(email, password).await()
+        return result.user ?: error("Không thể lấy thông tin tài khoản sau khi đăng nhập.")
+    }
+
+    suspend fun signUpWithEmail(
+        email: String,
+        password: String,
+        displayName: String?
+    ): FirebaseUser {
+        val result = firebaseAuth.createUserWithEmailAndPassword(email, password).await()
+        val user = result.user ?: error("Không thể tạo tài khoản.")
+
+        if (!displayName.isNullOrBlank()) {
+            val profileUpdates = UserProfileChangeRequest.Builder()
+                .setDisplayName(displayName)
+                .build()
+            user.updateProfile(profileUpdates).await()
+            user.reload().await()
+        }
+        return firebaseAuth.currentUser ?: user
+    }
+
+    suspend fun sendPasswordResetEmail(email: String) {
+        firebaseAuth.sendPasswordResetEmail(email).await()
+    }
+
+    fun signOut() {
+        firebaseAuth.signOut()
+    }
+}

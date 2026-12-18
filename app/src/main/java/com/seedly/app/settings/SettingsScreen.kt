@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.google.firebase.auth.FirebaseAuth
 import com.seedly.app.R
+import com.seedly.app.domain.model.AuthState
 import com.seedly.app.ui.components.SeedlyCard
 import com.seedly.app.ui.components.SeedlyListItem
 import com.seedly.app.ui.components.SeedlySwitch
@@ -34,13 +35,19 @@ import java.time.DayOfWeek
 @Composable
 fun SettingsScreen(
     s: AppSettings,
-    onChange: ((AppSettings) -> AppSettings) -> Unit
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
+    authState: AuthState? = null,
+    onSignOut: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val version = remember {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
     }
-    val email = FirebaseAuth.getInstance().currentUser?.email
+    val email = when (authState) {
+        is AuthState.Authenticated -> authState.user.email ?: authState.user.displayName
+        AuthState.Guest, AuthState.Loading, AuthState.Unauthenticated -> null
+        null -> FirebaseAuth.getInstance().currentUser?.email
+    }
     val isDark = s.isDark()
     val zones = listOf(
         "", "Asia/Ho_Chi_Minh", "Asia/Bangkok", "Asia/Tokyo", "Europe/London", "America/New_York"
@@ -133,7 +140,18 @@ fun SettingsScreen(
                 SettingRow(
                     Icons.Outlined.Person, text(R.string.settings_account),
                     email ?: text(R.string.settings_not_signed_in)
-                ) {}
+                ) {
+                    if (onSignOut != null) {
+                        TextButton(onClick = onSignOut) {
+                            Text(
+                                text(
+                                    if (authState is AuthState.Authenticated) R.string.settings_sign_out
+                                    else R.string.settings_sign_in
+                                )
+                            )
+                        }
+                    }
+                }
                 HorizontalDivider()
                 SettingRow(
                     Icons.Outlined.Groups,

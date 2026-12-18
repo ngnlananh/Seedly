@@ -38,6 +38,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.seedly.app.domain.model.AuthState
 import com.seedly.app.settings.AppSettings
 import com.seedly.app.ui.home.HomeScreen
 import com.seedly.app.ui.home.HomeViewModel
@@ -53,7 +54,9 @@ private enum class Tab(val route: String, val label: Int, val icon: ImageVector,
 @Composable
 fun MainScreen(
     settings: AppSettings,
-    onChange: ((AppSettings) -> AppSettings) -> Unit
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
+    authState: AuthState = AuthState.Guest,
+    onSignOut: (() -> Unit)? = null
 ) {
     val nav = rememberNavController()
     val current = nav.currentBackStackEntryAsState().value?.destination?.route
@@ -80,7 +83,7 @@ fun MainScreen(
             composable(Tab.HOME.route) { HomeScreen(homeViewModel, activityEditor, settings.zone) }
             composable(Tab.LIST.route) { Placeholder(R.string.settings_nav_list) }
             composable(Tab.STATS.route) { Placeholder(R.string.settings_nav_stats) }
-            composable(Tab.SETTINGS.route) { SettingsScreen(settings, onChange) }
+            composable(Tab.SETTINGS.route) { SettingsScreen(settings, onChange, authState, onSignOut) }
         }
     }
 }

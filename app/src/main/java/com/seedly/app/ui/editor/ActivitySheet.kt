@@ -112,7 +112,6 @@ internal fun ActivitySheet(
         android.R.style.Theme_Material_Light_Dialog_Alert
     }
     val colors = MaterialTheme.colorScheme
-    val dateText = date.format(ActivityDateFormat)
     val priorities = stringArrayResource(R.array.activity_priorities)
     val frequencies = stringArrayResource(R.array.activity_frequencies)
     val weekdays = stringArrayResource(R.array.activity_weekdays)

@@ -7,13 +7,15 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import com.seedly.app.settings.AppSettingsTheme
-import com.seedly.app.settings.SettingsScreen
 import com.seedly.app.settings.SettingsViewModel
 import com.seedly.app.settings.isDark
+import com.seedly.app.ui.navigation.SeedlyNavGraph
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -31,7 +33,11 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
             }
             AppSettingsTheme(settings) {
-                MainScreen(settings, settingsViewModel::update)
+                SeedlyNavGraph(
+                    settings = settings,
+                    onSettingsChange = settingsViewModel::update,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }
