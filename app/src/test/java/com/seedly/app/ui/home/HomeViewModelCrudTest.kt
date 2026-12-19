@@ -252,8 +252,10 @@ class HomeViewModelCrudTest {
         advanceUntilIdle()
         val task = viewModel.state.value.activities?.single() as HomeActivity.Task
 
-        // askToDelete is ignored when editor is not open for that activity
+        // askToDelete sets deleteTarget even when editor is not open, and cancelDelete clears it
         viewModel.askToDelete(task)
+        assertEquals(task.key, viewModel.deleteTarget.value)
+        viewModel.cancelDelete()
         assertNull(viewModel.deleteTarget.value)
 
         // Delete failure sets delete error, clears deleteTarget, and keeps item
