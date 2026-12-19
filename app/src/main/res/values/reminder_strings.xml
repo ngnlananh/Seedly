@@ -12,4 +12,6 @@
     <string name="notif_habit_on_time_title">Đến giờ thói quen</string>
     <string name="notif_daily_title">Nhắc nhở hằng ngày</string>
     <string name="notif_daily_body">Hãy mở Seedly để kiểm tra công việc và thói quen hôm nay nhé!</string>
+    <string name="notif_streak_title">Giữ vững chuỗi thói quen</string>
+    <string name="notif_streak_body">Bạn vẫn còn thói quen %1$s chưa hoàn thành hôm nay.</string>
 </resources>

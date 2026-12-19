@@ -59,6 +59,8 @@ class HomeViewModelCrudTest {
         override fun cancelHabit(habitId: String) = Unit
         override suspend fun scheduleDailyReminder() = Unit
         override fun cancelDailyReminder() = Unit
+        override suspend fun scheduleStreakAlert() = Unit
+        override fun cancelStreakAlert() = Unit
         override suspend fun rescheduleAll() = Unit
     }
 

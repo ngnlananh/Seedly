@@ -50,7 +50,7 @@ class ReminderNotificationManager @Inject constructor(
 
         val channelId = when (kind) {
             ReminderKind.UPCOMING, ReminderKind.OVERDUE -> CHANNEL_ALERTS
-            ReminderKind.ON_TIME, ReminderKind.HABIT, ReminderKind.DAILY -> CHANNEL_REMINDERS
+            ReminderKind.ON_TIME, ReminderKind.HABIT, ReminderKind.DAILY, ReminderKind.STREAK_ALERT -> CHANNEL_REMINDERS
         }
 
         val (notifTitle, notifBody) = when (kind) {
@@ -62,6 +62,8 @@ class ReminderNotificationManager @Inject constructor(
             ReminderKind.HABIT -> context.getString(R.string.notif_habit_on_time_title) to title
             ReminderKind.DAILY -> context.getString(R.string.notif_daily_title) to
                 context.getString(R.string.notif_daily_body)
+            ReminderKind.STREAK_ALERT -> context.getString(R.string.notif_streak_title) to
+                context.getString(R.string.notif_streak_body, title)
         }
 
         val openHomeIntent = Intent(context, MainActivity::class.java).apply {

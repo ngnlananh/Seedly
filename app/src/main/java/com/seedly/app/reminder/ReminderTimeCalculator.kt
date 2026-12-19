@@ -11,7 +11,8 @@ import java.time.ZonedDateTime
 enum class ReminderTargetType {
     TASK,
     HABIT,
-    DAILY
+    DAILY,
+    STREAK
 }
 
 enum class ReminderKind {
@@ -19,7 +20,8 @@ enum class ReminderKind {
     UPCOMING,
     OVERDUE,
     HABIT,
-    DAILY
+    DAILY,
+    STREAK_ALERT
 }
 
 data class ScheduledReminder(
@@ -167,7 +169,29 @@ object ReminderTimeCalculator {
         )
     }
 
+    fun computeNextStreakAlert(
+        zone: ZoneId,
+        nowMillis: Long
+    ): ScheduledReminder {
+        val time = LocalTime.of(STREAK_ALERT_HOUR, 0)
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val todayTrigger = ZonedDateTime.of(today, time, zone).toInstant().toEpochMilli()
+        val triggerMillis = if (todayTrigger > nowMillis) {
+            todayTrigger
+        } else {
+            ZonedDateTime.of(today.plusDays(1), time, zone).toInstant().toEpochMilli()
+        }
+        return ScheduledReminder(
+            targetType = ReminderTargetType.STREAK,
+            targetId = STREAK_TARGET_ID,
+            kind = ReminderKind.STREAK_ALERT,
+            triggerAtMillis = triggerMillis
+        )
+    }
+
     fun stableId(key: String): Int = key.hashCode() and 0x7FFFFFFF
 
     const val DAILY_TARGET_ID = "daily_reminder"
+    const val STREAK_TARGET_ID = "streak_alert"
+    private const val STREAK_ALERT_HOUR = 20
 }

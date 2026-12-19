@@ -12,4 +12,6 @@
     <string name="notif_habit_on_time_title">Time for your habit</string>
     <string name="notif_daily_title">Daily reminder</string>
     <string name="notif_daily_body">Open Seedly to check your tasks and habits for today.</string>
+    <string name="notif_streak_title">Keep your streak going</string>
+    <string name="notif_streak_body">You still have %1$s to complete today.</string>
 </resources>

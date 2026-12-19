@@ -67,6 +67,29 @@ class ReminderExecutor @Inject constructor(
                 )
                 reminderScheduler.scheduleDailyReminder()
             }
+
+            ReminderTargetType.STREAK -> {
+                if (!settings.streakAlert) return
+                val todayDate = LocalDate.now(settings.zone)
+                val todayEpoch = todayDate.toEpochDay()
+                val todayStr = todayDate.toString()
+                val dayOfWeek = todayDate.dayOfWeek.value
+                val pendingHabits = habitDao.getActiveHabits().filter { habit ->
+                    val started = habit.startDay == null || habit.startDay <= todayEpoch
+                    val scheduledToday = dayOfWeek in habit.frequencyDays
+                    if (!started || !scheduledToday) return@filter false
+                    habitLogDao.getLogByHabitAndDate(habit.id, todayStr)?.isCompleted != true
+                }
+                if (pendingHabits.isNotEmpty()) {
+                    notificationManager.showReminderNotification(
+                        notificationKey = key,
+                        kind = ReminderKind.STREAK_ALERT,
+                        title = pendingHabits.first().title,
+                        withSound = settings.sound
+                    )
+                }
+                reminderScheduler.scheduleStreakAlert()
+            }
         }
     }
 

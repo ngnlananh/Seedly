@@ -149,4 +149,19 @@ class ReminderTimeCalculatorTest {
         )
         assertEquals(millisAt(baseDate.plusDays(1), 8, 0), reminder?.triggerAtMillis)
     }
+
+    @Test
+    fun `streak alert schedules at 20h today if before 20h and tomorrow otherwise`() {
+        val morning = millisAt(baseDate, 9, 0)
+        val evening = millisAt(baseDate, 21, 0)
+
+        assertEquals(
+            millisAt(baseDate, 20, 0),
+            ReminderTimeCalculator.computeNextStreakAlert(zone, morning).triggerAtMillis
+        )
+        assertEquals(
+            millisAt(baseDate.plusDays(1), 20, 0),
+            ReminderTimeCalculator.computeNextStreakAlert(zone, evening).triggerAtMillis
+        )
+    }
 }

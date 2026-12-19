@@ -26,9 +26,15 @@ class SettingsViewModel @Inject constructor(
             when {
                 previous == null || updated == null -> reminderScheduler.rescheduleAll()
                 previous.timeZone != updated.timeZone -> reminderScheduler.rescheduleAll()
-                previous.dailyReminder != updated.dailyReminder ||
-                    previous.reminderMinutes != updated.reminderMinutes -> {
-                    reminderScheduler.scheduleDailyReminder()
+                else -> {
+                    if (previous.dailyReminder != updated.dailyReminder ||
+                        previous.reminderMinutes != updated.reminderMinutes
+                    ) {
+                        reminderScheduler.scheduleDailyReminder()
+                    }
+                    if (previous.streakAlert != updated.streakAlert) {
+                        reminderScheduler.scheduleStreakAlert()
+                    }
                 }
             }
         }

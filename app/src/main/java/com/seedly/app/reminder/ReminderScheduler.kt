@@ -109,6 +109,22 @@ class ReminderScheduler @Inject constructor(
         cancelKey(ReminderTargetType.DAILY, ReminderTimeCalculator.DAILY_TARGET_ID, ReminderKind.DAILY)
     }
 
+    override suspend fun scheduleStreakAlert() {
+        cancelStreakAlert()
+        val settings = settingsRepository.settings.first()
+        if (!settings.streakAlert) return
+        val nowMillis = System.currentTimeMillis()
+        val reminder = ReminderTimeCalculator.computeNextStreakAlert(
+            zone = settings.zone,
+            nowMillis = nowMillis
+        )
+        schedule(reminder, nowMillis)
+    }
+
+    override fun cancelStreakAlert() {
+        cancelKey(ReminderTargetType.STREAK, ReminderTimeCalculator.STREAK_TARGET_ID, ReminderKind.STREAK_ALERT)
+    }
+
     override suspend fun rescheduleAll() {
         val settings = settingsRepository.settings.first()
         val zone: ZoneId = settings.zone
@@ -142,6 +158,11 @@ class ReminderScheduler @Inject constructor(
                 zone = zone,
                 nowMillis = nowMillis
             )?.let { schedule(it, nowMillis) }
+        }
+
+        cancelStreakAlert()
+        if (settings.streakAlert) {
+            schedule(ReminderTimeCalculator.computeNextStreakAlert(zone, nowMillis), nowMillis)
         }
     }
 

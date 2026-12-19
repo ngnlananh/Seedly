@@ -17,6 +17,8 @@ interface ActivityReminderScheduler {
     fun cancelHabit(habitId: String)
     suspend fun scheduleDailyReminder()
     fun cancelDailyReminder()
+    suspend fun scheduleStreakAlert()
+    fun cancelStreakAlert()
     suspend fun rescheduleAll()
 }
 
