@@ -81,7 +81,7 @@ internal class HomeViewModel @Inject constructor(
     }
 
     fun askToDelete(activity: HomeActivity) {
-        if (state.value.busy || editor.value != activity.key) return
+        if (state.value.busy) return
         clearMessage()
         savedState[DELETE_KEY] = activity.key
     }
