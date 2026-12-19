@@ -43,6 +43,7 @@ import com.seedly.app.settings.AppSettings
 import com.seedly.app.ui.home.HomeScreen
 import com.seedly.app.ui.home.HomeViewModel
 import com.seedly.app.settings.SettingsScreen
+import com.seedly.app.ui.list.ActivityListScreen
 
 private enum class Tab(val route: String, val label: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
     HOME("home", R.string.settings_nav_home, Icons.Outlined.Home, Icons.Filled.Home),
@@ -64,7 +65,7 @@ fun MainScreen(
     val activityEditor by homeViewModel.editor.collectAsStateWithLifecycle()
 
     Scaffold(
-        modifier = if (activityEditor != null && current == Tab.HOME.route) Modifier.blur(2.dp) else Modifier,
+        modifier = if (activityEditor != null && (current == Tab.HOME.route || current == Tab.LIST.route)) Modifier.blur(2.dp) else Modifier,
         bottomBar = {
             SeedlyNavigationBar(current) { tab ->
                 nav.navigate(tab.route) {
@@ -81,7 +82,7 @@ fun MainScreen(
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
         ) {
             composable(Tab.HOME.route) { HomeScreen(homeViewModel, activityEditor, settings.zone) }
-            composable(Tab.LIST.route) { Placeholder(R.string.settings_nav_list) }
+            composable(Tab.LIST.route) { ActivityListScreen(homeViewModel, settings.zone) }
             composable(Tab.STATS.route) { Placeholder(R.string.settings_nav_stats) }
             composable(Tab.SETTINGS.route) { SettingsScreen(settings, onChange, authState, onSignOut) }
         }
