@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_title">Activity list</string>
+    <string name="list_search_button">Search</string>
+    <string name="list_filter_button">Filters</string>
+    <string name="list_search_hint">Search tasks or habits...</string>
+    <string name="list_clear_search">Clear search</string>
+    <string name="list_filter_all">All</string>
+    <string name="list_filter_task">Tasks</string>
+    <string name="list_filter_habit">Habits</string>
+    <string name="list_sort">Sort:</string>
+    <string name="list_sort_priority">Priority</string>
+    <string name="list_sort_time">Time</string>
+    <string name="list_sort_name">Name A-Z</string>
+    <string name="list_section_overdue">Overdue</string>
+    <string name="list_section_active">In progress</string>
+    <string name="list_section_done">Completed</string>
+    <string name="list_done_late">Was overdue</string>
+    <string name="list_overdue_minutes">%1$d min overdue</string>
+    <string name="list_overdue_hours">%1$d hr overdue</string>
+    <string name="list_overdue_days">%1$d day(s) overdue</string>
+    <string name="list_more_options">Options for %1$s</string>
+    <string name="list_menu_edit">Edit</string>
+    <string name="list_no_results">No activities found.</string>
+</resources>

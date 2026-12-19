@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.seedly.app.ui.list.CompletionLog
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 
 internal data class HomeState(
     val activities: List<HomeActivity>? = null,
@@ -34,12 +37,15 @@ internal data class HomeState(
 internal class HomeViewModel @Inject constructor(
     private val tasks: TaskDao,
     private val habits: HabitRepository,
-    private val savedState: SavedStateHandle
+    private val savedState: SavedStateHandle,
+    private val completions: CompletionLog
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(HomeState())
     val state = mutableState.asStateFlow()
     val editor = savedState.getStateFlow<String?>(EDITOR_KEY, null)
     val deleteTarget = savedState.getStateFlow<String?>(DELETE_KEY, null)
+    val completedAt = completions.completedAt
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     private var observation: Job? = null
     private var observedDate: LocalDate? = null
 
@@ -123,7 +129,10 @@ internal class HomeViewModel @Inject constructor(
         if (activity.completed == completed) return
         mutate(R.string.activity_completion_error) {
             when (activity) {
-                is HomeActivity.Task -> check(tasks.setCompleted(activity.record.id, completed) == 1)
+                is HomeActivity.Task -> {
+                    check(tasks.setCompleted(activity.record.id, completed) == 1)
+                    completions.mark(activity.key, completed)
+                }
                 is HomeActivity.Habit -> habits.toggleHabitCompletion(activity.record.habit.id, date.toString())
             }
         }
