@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel_reminders_name">Nhắc nhở hoạt động</string>
+    <string name="notification_channel_reminders_desc">Thông báo khi đến giờ thực hiện công việc hoặc thói quen</string>
+    <string name="notification_channel_alerts_name">Cảnh báo hạn</string>
+    <string name="notification_channel_alerts_desc">Thông báo khi công việc sắp đến hạn hoặc đã quá hạn</string>
+    <string name="notif_task_on_time_title">Đến giờ làm việc</string>
+    <string name="notif_task_upcoming_title">Sắp đến hạn</string>
+    <string name="notif_task_upcoming_body">%1$s sắp đến hạn trong 30 phút nữa.</string>
+    <string name="notif_task_overdue_title">Công việc quá hạn</string>
+    <string name="notif_task_overdue_body">%1$s đã quá hạn và chưa hoàn thành.</string>
+    <string name="notif_habit_on_time_title">Đến giờ thói quen</string>
+    <string name="notif_daily_title">Nhắc nhở hằng ngày</string>
+    <string name="notif_daily_body">Hãy mở Seedly để kiểm tra công việc và thói quen hôm nay nhé!</string>
+</resources>

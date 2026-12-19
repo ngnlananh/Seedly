@@ -24,6 +24,7 @@ import com.seedly.app.ui.auth.AuthViewModel
 fun SeedlyNavGraph(
     settings: AppSettings,
     onSettingsChange: ((AppSettings) -> AppSettings) -> Unit,
+    openHomeSignal: Int = 0,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     authViewModel: AuthViewModel = hiltViewModel()
@@ -95,7 +96,8 @@ fun SeedlyNavGraph(
                 settings = settings,
                 onChange = onSettingsChange,
                 authState = authState,
-                onSignOut = authViewModel::onSignOut
+                onSignOut = authViewModel::onSignOut,
+                openHomeSignal = openHomeSignal
             )
         }
     }

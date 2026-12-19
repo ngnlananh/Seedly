@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel_reminders_name">Activity reminders</string>
+    <string name="notification_channel_reminders_desc">Notifications when it is time for a task or habit</string>
+    <string name="notification_channel_alerts_name">Due alerts</string>
+    <string name="notification_channel_alerts_desc">Notifications when a task is due soon or overdue</string>
+    <string name="notif_task_on_time_title">Time for your task</string>
+    <string name="notif_task_upcoming_title">Due soon</string>
+    <string name="notif_task_upcoming_body">%1$s is due in 30 minutes.</string>
+    <string name="notif_task_overdue_title">Task overdue</string>
+    <string name="notif_task_overdue_body">%1$s is overdue and not completed yet.</string>
+    <string name="notif_habit_on_time_title">Time for your habit</string>
+    <string name="notif_daily_title">Daily reminder</string>
+    <string name="notif_daily_body">Open Seedly to check your tasks and habits for today.</string>
+</resources>

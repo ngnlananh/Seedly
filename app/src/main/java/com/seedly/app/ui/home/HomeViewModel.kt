@@ -8,6 +8,7 @@ import com.seedly.app.data.local.dao.TaskDao
 import com.seedly.app.data.local.entity.TaskEntity
 import com.seedly.app.domain.model.Habit
 import com.seedly.app.domain.repository.HabitRepository
+import com.seedly.app.reminder.ActivityReminderScheduler
 import com.seedly.app.ui.editor.ActivityInput
 import com.seedly.app.ui.editor.toMinutes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,6 +35,7 @@ internal data class HomeState(
 internal class HomeViewModel @Inject constructor(
     private val tasks: TaskDao,
     private val habits: HabitRepository,
+    private val reminderScheduler: ActivityReminderScheduler,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(HomeState())
@@ -110,8 +112,14 @@ internal class HomeViewModel @Inject constructor(
     fun delete(activity: HomeActivity) = mutate(R.string.activity_delete_error) {
         try {
             when (activity) {
-                is HomeActivity.Task -> tasks.deleteTask(activity.record.id)
-                is HomeActivity.Habit -> habits.deleteHabit(activity.record.habit.id)
+                is HomeActivity.Task -> {
+                    tasks.deleteTask(activity.record.id)
+                    reminderScheduler.cancelTask(activity.record.id)
+                }
+                is HomeActivity.Habit -> {
+                    habits.deleteHabit(activity.record.habit.id)
+                    reminderScheduler.cancelHabit(activity.record.habit.id)
+                }
             }
             if (editor.value == activity.key) savedState[EDITOR_KEY] = null
         } finally {
@@ -123,8 +131,18 @@ internal class HomeViewModel @Inject constructor(
         if (activity.completed == completed) return
         mutate(R.string.activity_completion_error) {
             when (activity) {
-                is HomeActivity.Task -> check(tasks.setCompleted(activity.record.id, completed) == 1)
-                is HomeActivity.Habit -> habits.toggleHabitCompletion(activity.record.habit.id, date.toString())
+                is HomeActivity.Task -> {
+                    check(tasks.setCompleted(activity.record.id, completed) == 1)
+                    if (completed) {
+                        reminderScheduler.cancelTask(activity.record.id)
+                    } else {
+                        reminderScheduler.scheduleTaskById(activity.record.id)
+                    }
+                }
+                is HomeActivity.Habit -> {
+                    habits.toggleHabitCompletion(activity.record.habit.id, date.toString())
+                    reminderScheduler.scheduleHabitById(activity.record.habit.id)
+                }
             }
         }
     }
@@ -134,14 +152,17 @@ internal class HomeViewModel @Inject constructor(
         val dueTime = input.dueTime?.toMinutes()
         val reminderTime = input.reminder?.toMinutes()
         if (activity == null) {
-            tasks.insertTask(TaskEntity(
+            val entity = TaskEntity(
                 UUID.randomUUID().toString(), input.title.trim(), dueDay, dueTime,
                 input.priority.value, reminderTime, isCompleted = false, createdAt = System.currentTimeMillis()
-            ))
+            )
+            tasks.insertTask(entity)
+            reminderScheduler.scheduleTask(entity)
         } else {
             check(tasks.updateTask(
                 activity.record.id, input.title.trim(), dueDay, dueTime, input.priority.value, reminderTime
             ) == 1)
+            reminderScheduler.scheduleTaskById(activity.record.id)
         }
     }
 
@@ -160,6 +181,7 @@ internal class HomeViewModel @Inject constructor(
             reminderTimeMinutes = input.reminder?.toMinutes()
         )
         if (activity == null) habits.upsertHabit(updated) else check(habits.updateHabit(updated))
+        reminderScheduler.scheduleHabitById(updated.id)
     }
 
     private fun mutate(message: Int, action: suspend () -> Unit) {
