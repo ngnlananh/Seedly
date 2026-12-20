@@ -22,4 +22,6 @@
     <string name="list_more_options">Options for %1$s</string>
     <string name="list_menu_edit">Edit</string>
     <string name="list_no_results">No activities found.</string>
+    <string name="list_streak_days">%1$d-day streak</string>
+    <string name="list_streak_times">%1$d in a row</string>
 </resources>

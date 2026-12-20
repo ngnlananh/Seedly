@@ -25,6 +25,9 @@ import kotlinx.coroutines.launch
 import com.seedly.app.ui.list.CompletionLog
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
+import com.seedly.app.data.repository.HabitScheduleRepository
+import java.time.Instant
+import java.time.ZoneId
 
 internal data class HomeState(
     val activities: List<HomeActivity>? = null,
@@ -37,6 +40,7 @@ internal data class HomeState(
 internal class HomeViewModel @Inject constructor(
     private val tasks: TaskDao,
     private val habits: HabitRepository,
+    private val schedules: HabitScheduleRepository,
     private val savedState: SavedStateHandle,
     private val completions: CompletionLog
 ) : ViewModel() {
@@ -117,7 +121,10 @@ internal class HomeViewModel @Inject constructor(
         try {
             when (activity) {
                 is HomeActivity.Task -> tasks.deleteTask(activity.record.id)
-                is HomeActivity.Habit -> habits.deleteHabit(activity.record.habit.id)
+                is HomeActivity.Habit -> {
+                    habits.deleteHabit(activity.record.habit.id)
+                    schedules.clear(activity.record.habit.id)
+                }
             }
             if (editor.value == activity.key) savedState[EDITOR_KEY] = null
         } finally {
@@ -168,7 +175,17 @@ internal class HomeViewModel @Inject constructor(
             startDay = input.startDate?.toEpochDay(),
             reminderTimeMinutes = input.reminder?.toMinutes()
         )
-        if (activity == null) habits.upsertHabit(updated) else check(habits.updateHabit(updated))
+        if (activity == null) {
+            habits.upsertHabit(updated)
+        } else {
+            check(habits.updateHabit(updated))
+            val start = current.startDay?.let(LocalDate::ofEpochDay)
+                ?: Instant.ofEpochMilli(current.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
+            schedules.recordChange(
+                updated.id, current.frequencyDays, updated.frequencyDays,
+                start, observedDate ?: LocalDate.now()
+            )
+        }
     }
 
     private fun mutate(message: Int, action: suspend () -> Unit) {
