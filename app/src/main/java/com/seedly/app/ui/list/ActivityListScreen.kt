@@ -585,7 +585,6 @@ private fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = drawBehi
         style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
     )
 }
-
 /** "5 ngày liên tiếp" cho thói quen hằng ngày, "3 lần liên tiếp" cho thói quen chọn ngày. */
 @Composable
 internal fun streakLabel(habit: ActivityInput.Habit, streak: StreakResult): String = stringResource(

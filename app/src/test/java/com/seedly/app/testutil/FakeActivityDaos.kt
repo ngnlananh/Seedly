@@ -169,3 +169,32 @@ internal class FakeHabitLogDao : HabitLogDao {
     override suspend fun getLogByHabitAndDate(habitId: String, date: String): HabitLogEntity? =
         logs.value.firstOrNull { it.habitId == habitId && it.date == date }
 }
+
+internal class FakeHabitScheduleDao : com.seedly.app.data.local.dao.HabitScheduleDao() {
+    private val schedules = MutableStateFlow<List<com.seedly.app.data.local.entity.HabitScheduleEntity>>(emptyList())
+
+    override fun observeAll(): Flow<List<com.seedly.app.data.local.entity.HabitScheduleEntity>> = schedules
+
+    override suspend fun count(habitId: String): Int =
+        schedules.value.count { it.habitId == habitId }
+
+    override suspend fun upsert(schedule: com.seedly.app.data.local.entity.HabitScheduleEntity) {
+        val index = schedules.value.indexOfFirst {
+            it.habitId == schedule.habitId && it.effectiveFrom == schedule.effectiveFrom
+        }
+        schedules.value = if (index >= 0) {
+            schedules.value.toMutableList().apply { set(index, schedule) }
+        } else {
+            schedules.value + schedule
+        }
+    }
+
+    override suspend fun deleteFor(habitId: String) {
+        schedules.value = schedules.value.filterNot { it.habitId == habitId }
+    }
+}
+
+internal class FakeCompletionLog : com.seedly.app.ui.list.CompletionLog(android.content.ContextWrapper(null)) {
+    override val completedAt: Flow<Map<String, Long>> = MutableStateFlow(emptyMap())
+    override suspend fun mark(key: String, completed: Boolean, nowMillis: Long) {}
+}

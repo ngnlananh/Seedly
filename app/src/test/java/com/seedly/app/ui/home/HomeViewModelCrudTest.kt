@@ -35,6 +35,9 @@ class HomeViewModelCrudTest {
     private lateinit var habitLogDao: FakeHabitLogDao
     private lateinit var habitDao: FakeHabitDao
     private lateinit var habitRepo: HabitRepositoryImpl
+    private lateinit var scheduleDao: com.seedly.app.testutil.FakeHabitScheduleDao
+    private lateinit var scheduleRepo: com.seedly.app.data.repository.HabitScheduleRepository
+    private lateinit var completionLog: com.seedly.app.ui.list.CompletionLog
     private lateinit var viewModel: HomeViewModel
 
     @Before
@@ -44,7 +47,10 @@ class HomeViewModelCrudTest {
         habitLogDao = FakeHabitLogDao()
         habitDao = FakeHabitDao(habitLogDao)
         habitRepo = HabitRepositoryImpl(habitDao, habitLogDao)
-        viewModel = HomeViewModel(taskDao, habitRepo, SavedStateHandle())
+        scheduleDao = com.seedly.app.testutil.FakeHabitScheduleDao()
+        scheduleRepo = com.seedly.app.data.repository.HabitScheduleRepository(scheduleDao)
+        completionLog = com.seedly.app.testutil.FakeCompletionLog()
+        viewModel = HomeViewModel(taskDao, habitRepo, scheduleRepo, SavedStateHandle(), completionLog)
     }
 
     @After
@@ -237,8 +243,10 @@ class HomeViewModelCrudTest {
         advanceUntilIdle()
         val task = viewModel.state.value.activities?.single() as HomeActivity.Task
 
-        // askToDelete is ignored when editor is not open for that activity
+        // askToDelete sets deleteTarget
         viewModel.askToDelete(task)
+        assertEquals(task.key, viewModel.deleteTarget.value)
+        viewModel.cancelDelete()
         assertNull(viewModel.deleteTarget.value)
 
         // Delete failure sets delete error, clears deleteTarget, and keeps item
