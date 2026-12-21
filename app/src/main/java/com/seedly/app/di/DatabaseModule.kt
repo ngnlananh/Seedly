@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.seedly.app.data.local.SeedlyDatabase
 import com.seedly.app.data.local.dao.HabitDao
 import com.seedly.app.data.local.dao.HabitLogDao
+import com.seedly.app.data.local.dao.HabitScheduleDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,7 +26,7 @@ object DatabaseModule {
             context,
             SeedlyDatabase::class.java,
             SeedlyDatabase.DATABASE_NAME
-        ).addMigrations(SeedlyDatabase.MIGRATION_1_2).build()
+        ).addMigrations(SeedlyDatabase.MIGRATION_1_2, SeedlyDatabase.MIGRATION_2_3).build()
     }
 
     @Provides
@@ -36,6 +37,11 @@ object DatabaseModule {
     @Provides
     fun provideHabitLogDao(database: SeedlyDatabase): HabitLogDao {
         return database.habitLogDao()
+    }
+
+    @Provides
+    fun provideHabitScheduleDao(database: SeedlyDatabase): HabitScheduleDao {
+        return database.habitScheduleDao()
     }
 
     @Provides

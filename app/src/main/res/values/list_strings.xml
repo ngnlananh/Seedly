@@ -22,4 +22,6 @@
     <string name="list_more_options">Tùy chọn cho %1$s</string>
     <string name="list_menu_edit">Sửa</string>
     <string name="list_no_results">Không tìm thấy hoạt động nào.</string>
+    <string name="list_streak_days">%1$d ngày liên tiếp</string>
+    <string name="list_streak_times">%1$d lần liên tiếp</string>
 </resources>

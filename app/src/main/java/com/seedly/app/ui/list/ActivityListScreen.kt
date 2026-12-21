@@ -35,12 +35,15 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.seedly.app.R
+import com.seedly.app.domain.streak.StreakResult
+import com.seedly.app.domain.streak.streakFor
 import com.seedly.app.settings.LocalSeedlyDark
 import com.seedly.app.ui.components.*
 import com.seedly.app.ui.editor.*
@@ -56,8 +59,13 @@ import kotlinx.coroutines.delay
 
 private val ShortDate = DateTimeFormatter.ofPattern("dd/MM", Locale.ROOT)
 
+/** Danh sách hoạt động của hôm nay. Dùng lại HomeViewModel và ActivitySheet của task 13. */
 @Composable
-internal fun ActivityListScreen(viewModel: HomeViewModel, zone: ZoneId) {
+internal fun ActivityListScreen(
+    viewModel: HomeViewModel,
+    zone: ZoneId,
+    streakViewModel: StreakViewModel = hiltViewModel()
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val editor by viewModel.editor.collectAsStateWithLifecycle()
     val deleteTarget by viewModel.deleteTarget.collectAsStateWithLifecycle()
@@ -86,6 +94,11 @@ internal fun ActivityListScreen(viewModel: HomeViewModel, zone: ZoneId) {
     val completedMillis by viewModel.completedAt.collectAsStateWithLifecycle()
     val completedAtOf: (String) -> LocalDateTime? = { key ->
         completedMillis[key]?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDateTime() }
+    }
+    // Streak của từng thói quen, tính lại mỗi phút để hạn tick bù cập nhật đúng lúc
+    val histories by streakViewModel.histories.collectAsStateWithLifecycle()
+    val streaks = remember(histories, now, zone) {
+        histories.associate { it.habit.id to streakFor(it.habit, it.logs, it.schedule, zone, now) }
     }
     val filter = TypeFilter.entries[filterIndex]
     val sort = SortMode.entries[sortIndex]
@@ -168,6 +181,7 @@ internal fun ActivityListScreen(viewModel: HomeViewModel, zone: ZoneId) {
                                 ListCard(
                                     activity, now, section, state.busy,
                                     wasOverdue = wasLate(activity.input, completedAtOf(activity.key)),
+                                    streak = (activity as? HomeActivity.Habit)?.let { streaks[it.record.habit.id] },
                                     onCompleted = { viewModel.setCompleted(activity, it, LocalDate.now(zone)) },
                                     onEdit = { viewModel.openEditor(activity) },
                                     onDelete = { viewModel.askToDelete(activity) }
@@ -388,6 +402,7 @@ private fun ListCard(
     section: ListSection,
     busy: Boolean,
     wasOverdue: Boolean,
+    streak: StreakResult?,
     onCompleted: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -420,7 +435,7 @@ private fun ListCard(
                     color = if (done) colors.onSurfaceVariant else colors.onSurface,
                     textDecoration = if (done) TextDecoration.LineThrough else null
                 )
-                CardDetails(input, now, section, wasOverdue && done)
+                CardDetails(input, now, section, wasOverdue && done, streak)
             }
             Box {
                 IconButton(onClick = { menu = true }, enabled = !busy, modifier = Modifier.size(38.dp)) {
@@ -449,7 +464,13 @@ private fun ListCard(
 }
 
 @Composable
-private fun CardDetails(input: ActivityInput, now: LocalDateTime, section: ListSection, lateDone: Boolean) {
+private fun CardDetails(
+    input: ActivityInput,
+    now: LocalDateTime,
+    section: ListSection,
+    lateDone: Boolean,
+    streak: StreakResult?
+) {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         when (input) {
@@ -493,7 +514,12 @@ private fun CardDetails(input: ActivityInput, now: LocalDateTime, section: ListS
                     }
                 }
             }
-            is ActivityInput.Habit -> Meta(Icons.Outlined.Repeat, habitFrequency(input))
+            is ActivityInput.Habit -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Meta(Icons.Outlined.Repeat, habitFrequency(input))
+                if (streak != null) {
+                    Meta(Icons.Outlined.LocalFireDepartment, streakLabel(input, streak), warmColor())
+                }
+            }
         }
     }
 }
@@ -559,3 +585,12 @@ private fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = drawBehi
         style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
     )
 }
+/** "5 ngày liên tiếp" cho thói quen hằng ngày, "3 lần liên tiếp" cho thói quen chọn ngày. */
+@Composable
+internal fun streakLabel(habit: ActivityInput.Habit, streak: StreakResult): String = stringResource(
+    if (habit.weekdays.toSet().size == 7) R.string.list_streak_days else R.string.list_streak_times,
+    streak.current
+)
+
+@Composable
+private fun warmColor(): Color = if (LocalSeedlyDark.current) Color(0xFFE0BE6A) else Color(0xFF8A6A1F)
