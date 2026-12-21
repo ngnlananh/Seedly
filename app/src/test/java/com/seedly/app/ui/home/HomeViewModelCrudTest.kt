@@ -38,6 +38,9 @@ class HomeViewModelCrudTest {
     private lateinit var habitLogDao: FakeHabitLogDao
     private lateinit var habitDao: FakeHabitDao
     private lateinit var habitRepo: HabitRepositoryImpl
+    private lateinit var scheduleDao: com.seedly.app.testutil.FakeHabitScheduleDao
+    private lateinit var scheduleRepo: com.seedly.app.data.repository.HabitScheduleRepository
+    private lateinit var completionLog: com.seedly.app.ui.list.CompletionLog
     private lateinit var viewModel: HomeViewModel
 
     @Before
@@ -47,7 +50,10 @@ class HomeViewModelCrudTest {
         habitLogDao = FakeHabitLogDao()
         habitDao = FakeHabitDao(habitLogDao)
         habitRepo = HabitRepositoryImpl(habitDao, habitLogDao)
-        viewModel = HomeViewModel(taskDao, habitRepo, FakeReminderScheduler(), SavedStateHandle())
+        scheduleDao = com.seedly.app.testutil.FakeHabitScheduleDao()
+        scheduleRepo = com.seedly.app.data.repository.HabitScheduleRepository(scheduleDao)
+        completionLog = com.seedly.app.testutil.FakeCompletionLog()
+        viewModel = HomeViewModel(taskDao, habitRepo, FakeReminderScheduler(), scheduleRepo, SavedStateHandle(), completionLog)
     }
 
     private class FakeReminderScheduler : ActivityReminderScheduler {

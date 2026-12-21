@@ -8,18 +8,21 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.seedly.app.data.local.converter.RoomConverters
 import com.seedly.app.data.local.dao.HabitDao
 import com.seedly.app.data.local.dao.HabitLogDao
+import com.seedly.app.data.local.dao.HabitScheduleDao
 import com.seedly.app.data.local.dao.TaskDao
 import com.seedly.app.data.local.entity.HabitEntity
 import com.seedly.app.data.local.entity.HabitLogEntity
+import com.seedly.app.data.local.entity.HabitScheduleEntity
 import com.seedly.app.data.local.entity.TaskEntity
 
 @Database(
     entities = [
         HabitEntity::class,
         HabitLogEntity::class,
-        TaskEntity::class
+        TaskEntity::class,
+        HabitScheduleEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
@@ -27,6 +30,7 @@ abstract class SeedlyDatabase : RoomDatabase() {
     abstract fun habitDao(): HabitDao
     abstract fun habitLogDao(): HabitLogDao
     abstract fun taskDao(): TaskDao
+    abstract fun habitScheduleDao(): HabitScheduleDao
 
     companion object {
         const val DATABASE_NAME = "seedly.db"
@@ -49,6 +53,18 @@ abstract class SeedlyDatabase : RoomDatabase() {
                     """.trimIndent()
                 )
                 db.execSQL("CREATE INDEX index_tasks_createdAt ON tasks (createdAt)")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS habit_schedules (" +
+                            "habitId TEXT NOT NULL, " +
+                            "effectiveFrom INTEGER NOT NULL, " +
+                            "weekdays TEXT NOT NULL, " +
+                            "PRIMARY KEY(habitId, effectiveFrom))"
+                )
             }
         }
     }

@@ -27,6 +27,9 @@ import com.seedly.app.ui.list.CompletionLog
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import com.seedly.app.data.repository.HabitScheduleRepository
+import java.time.Instant
+import java.time.ZoneId
 
 internal data class HomeState(
     val activities: List<HomeActivity>? = null,
@@ -40,6 +43,7 @@ internal class HomeViewModel @Inject constructor(
     private val tasks: TaskDao,
     private val habits: HabitRepository,
     private val reminderScheduler: ActivityReminderScheduler,
+    private val schedules: HabitScheduleRepository,
     private val savedState: SavedStateHandle,
     private val completions: CompletionLog? = null
 ) : ViewModel() {
@@ -126,6 +130,7 @@ internal class HomeViewModel @Inject constructor(
                 is HomeActivity.Habit -> {
                     habits.deleteHabit(activity.record.habit.id)
                     reminderScheduler.cancelHabit(activity.record.habit.id)
+                    schedules.clear(activity.record.habit.id)
                 }
             }
             if (editor.value == activity.key) savedState[EDITOR_KEY] = null
@@ -188,7 +193,17 @@ internal class HomeViewModel @Inject constructor(
             startDay = input.startDate?.toEpochDay(),
             reminderTimeMinutes = input.reminder?.toMinutes()
         )
-        if (activity == null) habits.upsertHabit(updated) else check(habits.updateHabit(updated))
+        if (activity == null) {
+            habits.upsertHabit(updated)
+        } else {
+            check(habits.updateHabit(updated))
+            val start = current.startDay?.let(LocalDate::ofEpochDay)
+                ?: Instant.ofEpochMilli(current.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
+            schedules.recordChange(
+                updated.id, current.frequencyDays, updated.frequencyDays,
+                start, observedDate ?: LocalDate.now()
+            )
+        }
         reminderScheduler.scheduleHabitById(updated.id)
     }
 

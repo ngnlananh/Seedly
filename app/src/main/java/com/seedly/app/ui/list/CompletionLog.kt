@@ -23,15 +23,15 @@ private const val KEEP_MILLIS = 3L * 24 * 60 * 60 * 1000 // danh sách chỉ c�
  * Mỗi mục có dạng "task:<id>|<mili giây>", mục cũ hơn 3 ngày tự xóa.
  */
 @Singleton
-class CompletionLog @Inject constructor(
+open class CompletionLog @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    /** Khóa hoạt động -> lúc tick xong (mili giây). */
-    val completedAt: Flow<Map<String, Long>> = context.completionDataStore.data
-        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
-        .map { prefs -> prefs[ENTRIES].orEmpty().mapNotNull(::parseEntry).toMap() }
+    open val completedAt: Flow<Map<String, Long>>
+        get() = context.completionDataStore.data
+            .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+            .map { prefs -> prefs[ENTRIES].orEmpty().mapNotNull(::parseEntry).toMap() }
 
-    suspend fun mark(key: String, completed: Boolean, nowMillis: Long = System.currentTimeMillis()) {
+    open suspend fun mark(key: String, completed: Boolean, nowMillis: Long = System.currentTimeMillis()) {
         try {
             context.completionDataStore.edit { prefs ->
                 val kept = prefs[ENTRIES].orEmpty().mapNotNull(::parseEntry)
@@ -40,7 +40,6 @@ class CompletionLog @Inject constructor(
                 prefs[ENTRIES] = if (completed) (kept + "$key|$nowMillis").toSet() else kept.toSet()
             }
         } catch (_: IOException) {
-            // Không ghi được thì chỉ mất nhãn "đã quá hạn", việc đã tick vẫn được lưu ở database.
         }
     }
 }
