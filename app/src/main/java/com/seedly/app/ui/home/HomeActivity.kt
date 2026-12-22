@@ -6,6 +6,9 @@ import com.seedly.app.ui.editor.ActivityInput
 import com.seedly.app.ui.editor.TaskPriority
 import com.seedly.app.ui.editor.toActivityTime
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneId
+import com.seedly.app.domain.model.Habit
 
 internal sealed interface HomeActivity {
     val key: String
@@ -42,3 +45,15 @@ internal sealed interface HomeActivity {
         }
     }
 }
+
+internal fun Habit.isScheduledOn(date: LocalDate, zone: ZoneId): Boolean {
+    val start = startDay?.let(LocalDate::ofEpochDay)
+        ?: Instant.ofEpochMilli(createdAt).atZone(zone).toLocalDate()
+    return !date.isBefore(start) && date.dayOfWeek.value in frequencyDays
+}
+
+internal fun HomeActivity.isVisibleOn(date: LocalDate, zone: ZoneId): Boolean =
+    when (this) {
+        is HomeActivity.Task -> record.dueDay == date.toEpochDay()
+        is HomeActivity.Habit -> record.habit.isScheduledOn(date, zone)
+    }
