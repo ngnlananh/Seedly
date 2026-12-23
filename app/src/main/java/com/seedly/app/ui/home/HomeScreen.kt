@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
@@ -39,7 +38,6 @@ import com.seedly.app.ui.list.overdueBy
 import com.seedly.app.ui.list.wasLate
 import com.seedly.app.domain.streak.streakFor
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import java.time.format.DateTimeFormatter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -70,14 +68,21 @@ internal fun HomeScreen(
     val today = now.toLocalDate()
     val completedMillis by viewModel.completedAt.collectAsStateWithLifecycle()
     val histories by streakViewModel.histories.collectAsStateWithLifecycle()
+    val historyById = remember(histories) { histories.associateBy { it.habit.id } }
     val streaks = remember(histories, now, zone) {
         histories.associate { it.habit.id to streakFor(it.habit, it.logs, it.schedule, zone, now) }
     }
     var filter by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
     var doneCollapsed by rememberSaveable { mutableStateOf(false) }
-    val visibleActivities = remember(activities, today, zone) {
-        activities.orEmpty().filter { it.isVisibleOn(today, zone) }
+    var view by rememberSaveable { mutableStateOf(CalendarView.DAY) }
+    // null nghĩa là đang theo hôm nay, để qua nửa đêm tự sang ngày mới
+    var pickedDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    val selected = pickedDay?.let(LocalDate::ofEpochDay) ?: today
+    val select: (LocalDate) -> Unit = { pickedDay = if (it == today) null else it.toEpochDay() }
+    val dayItems: (LocalDate) -> List<HomeActivity> = { date ->
+        activitiesOn(activities.orEmpty(), historyById, date, zone)
     }
+    val visibleActivities = remember(activities, historyById, selected, zone) { dayItems(selected) }
     val filtered = visibleActivities.filter {
         when (filter) {
             TypeFilter.ALL -> true
@@ -115,39 +120,71 @@ internal fun HomeScreen(
                 contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 88.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                item("home_header") {
-                    HomeHeader(today, visibleActivities.size)
+                item("home_app_header") { AppHeader(now.hour) { pickedDay = null } }
+                item("home_calendar") {
+                    Column {
+                        CalendarTop(selected, view, onView = { view = it }, onMove = { select(moveDate(selected, view, it)) })
+                        if (view == CalendarView.DAY) WeekStrip(selected, today, dayItems, select)
+                    }
                 }
-                item("home_filters") { FilterChips(filter) { filter = it } }
-                if (filtered.isEmpty()) {
-                    item {
-                        if (visibleActivities.isEmpty()) {
-                            EmptyState(
-                                stringResource(R.string.home_empty_title),
-                                stringResource(R.string.home_empty_message)
-                            ) {
-                                SeedlyButton(addLabel, { viewModel.openEditor() }, leadingIcon = Icons.Outlined.Add)
+                val card: @Composable (HomeActivity, LocalDate) -> Unit = { activity, date ->
+                    CompactCard(
+                        activity, date, today, state.busy,
+                        streak = (activity as? HomeActivity.Habit)?.let { streaks[it.record.habit.id] },
+                        onCompleted = { viewModel.setCompleted(activity, it, date) }
+                    )
+                }
+                when (view) {
+                    CalendarView.DAY -> {
+                        item("home_progress") {
+                            ProgressCard(visibleActivities.count { it.completed }, visibleActivities.size, selected == today)
+                        }
+                        item("home_header") { HomeHeader(selected, today, visibleActivities.size) }
+                        item("home_filters") { FilterChips(filter) { filter = it } }
+                        if (filtered.isEmpty()) {
+                            item("home_empty") {
+                                if (visibleActivities.isEmpty()) {
+                                    EmptyState(
+                                        stringResource(R.string.home_empty_title),
+                                        stringResource(R.string.home_empty_message)
+                                    ) {
+                                        SeedlyButton(addLabel, { viewModel.openEditor() }, leadingIcon = Icons.Outlined.Add)
+                                    }
+                                } else {
+                                    Text(
+                                        stringResource(R.string.calendar_no_type),
+                                        Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
-                        } else {
-                            Text(
-                                "Hôm nay chưa có mục nào thuộc loại này.",
-                                Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        }
+                        items(pending, key = { it.key }) { activity ->
+                            HomeListCard(activity, selected, now, zone, state.busy, completedMillis[activity.key], streaks, viewModel)
+                        }
+                        if (done.isNotEmpty()) {
+                            item("home_done") {
+                                SectionHeader(ListSection.DONE, done.size, doneCollapsed) { doneCollapsed = !doneCollapsed }
+                            }
+                            if (!doneCollapsed) {
+                                items(done, key = { it.key }) { activity ->
+                                    HomeListCard(activity, selected, now, zone, state.busy, completedMillis[activity.key], streaks, viewModel)
+                                }
+                            }
                         }
                     }
-                }
-                items(pending, key = { it.key }) { activity ->
-                    HomeListCard(activity, now, zone, state.busy, completedMillis[activity.key], streaks, viewModel)
-                }
-                if (done.isNotEmpty()) {
-                    item("home_done") {
-                        SectionHeader(ListSection.DONE, done.size, doneCollapsed) { doneCollapsed = !doneCollapsed }
-                    }
-                    if (!doneCollapsed) {
-                        items(done, key = { it.key }) { activity ->
-                            HomeListCard(activity, now, zone, state.busy, completedMillis[activity.key], streaks, viewModel)
+                    CalendarView.WEEK -> {
+                        item("week_intro") { WeekIntro() }
+                        items(weekOf(selected), key = { "week-$it" }) { date ->
+                            WeekDayCard(date, today, dayItems(date), onOpen = { select(date); view = CalendarView.DAY })
                         }
+                    }
+                    CalendarView.MONTH -> {
+                        item("month_grid") { MonthGrid(selected, today, dayItems, select) }
+                        item("month_progress") {
+                            ProgressCard(visibleActivities.count { it.completed }, visibleActivities.size, selected == today)
+                        }
+                        item("month_summary") { MonthSummary(selected, visibleActivities, card) }
                     }
                 }
             }
@@ -174,7 +211,7 @@ internal fun HomeScreen(
         key(editor) {
             ActivitySheet(
                 initial = editing?.input,
-                today = LocalDate.now(zone),
+                today = selected,
                 saving = state.busy,
                 saveError = state.message,
                 onDismiss = viewModel::closeEditor,
@@ -199,16 +236,14 @@ internal fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader(today: LocalDate, count: Int) {
+private fun HomeHeader(selected: LocalDate, today: LocalDate, count: Int) {
     val colors = MaterialTheme.colorScheme
-    val locale = LocalConfiguration.current.locales[0]
-    val date = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)).uppercase(locale)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(date, color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(dayLabel(selected), color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.home_today_title), Modifier.weight(1f),
-                fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold
+                stringResource(if (selected == today) R.string.home_today_title else R.string.calendar_day_title),
+                Modifier.weight(1f), fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold
             )
             Surface(
                 shape = CircleShape, color = colors.surface,
@@ -227,6 +262,7 @@ private fun HomeHeader(today: LocalDate, count: Int) {
 @Composable
 private fun HomeListCard(
     activity: HomeActivity,
+    date: LocalDate,
     now: LocalDateTime,
     zone: ZoneId,
     busy: Boolean,
@@ -241,7 +277,7 @@ private fun HomeListCard(
         activity, now, section, busy,
         wasOverdue = wasLate(activity.input, completedAt),
         streak = (activity as? HomeActivity.Habit)?.let { streaks[it.record.habit.id] },
-        onCompleted = { viewModel.setCompleted(activity, it, now.toLocalDate()) },
+        onCompleted = { viewModel.setCompleted(activity, it, date) },
         onEdit = { viewModel.openEditor(activity) },
         onDelete = { viewModel.askToDelete(activity) }
     )

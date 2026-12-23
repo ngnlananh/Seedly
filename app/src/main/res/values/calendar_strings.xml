@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calendar_today">Hôm nay</string>
+    <string name="calendar_morning">Chào buổi sáng!</string>
+    <string name="calendar_afternoon">Chào buổi chiều!</string>
+    <string name="calendar_evening">Chào buổi tối!</string>
+    <string name="calendar_slogan">Mỗi ngày một chút,\ntốt hơn mỗi ngày.</string>
+    <string name="calendar_view_day">Ngày</string>
+    <string name="calendar_view_week">Tuần</string>
+    <string name="calendar_view_month">Tháng</string>
+    <string name="calendar_month_pattern">\'Tháng\' M, yyyy</string>
+    <string name="calendar_previous">Trước</string>
+    <string name="calendar_next">Sau</string>
+    <string name="calendar_day_title">Hoạt động trong ngày</string>
+    <string name="calendar_progress_today">Tiến độ hôm nay</string>
+    <string name="calendar_progress_day">Tiến độ trong ngày</string>
+    <string name="calendar_activities">hoạt động</string>
+    <string name="calendar_complete_today">Tuyệt vời! Bạn đã hoàn thành mọi hoạt động hôm nay.</string>
+    <string name="calendar_complete_day">Tuyệt vời! Mọi hoạt động trong ngày đã hoàn thành.</string>
+    <string name="calendar_keep_going">Bạn đang làm rất tốt!</string>
+    <string name="calendar_fresh_day">Một ngày mới đang chờ bạn gieo mầm.</string>
+    <string name="calendar_overdue">Quá hạn</string>
+    <string name="calendar_week_title">Lịch hoạt động trong tuần</string>
+    <string name="calendar_none">Chưa có hoạt động nào</string>
+    <string name="calendar_done_count">%1$d/%2$d hoạt động hoàn thành</string>
+    <string name="calendar_no_type">Ngày này chưa có mục nào thuộc loại này.</string>
+</resources>
