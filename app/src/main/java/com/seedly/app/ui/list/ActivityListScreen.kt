@@ -536,7 +536,7 @@ private fun overdueText(late: Overdue): String = stringResource(
 )
 
 @Composable
-private fun habitFrequency(input: ActivityInput.Habit): String {
+internal fun habitFrequency(input: ActivityInput.Habit): String {
     val labels = stringArrayResource(R.array.activity_weekdays)
     val days = input.weekdays.toSet().sorted().mapNotNull { labels.getOrNull(it - 1) }
     return if (days.size == labels.size) stringArrayResource(R.array.activity_frequencies)[0]
@@ -564,7 +564,7 @@ private fun Meta(
 }
 
 @Composable
-private fun CompleteToggle(done: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun CompleteToggle(done: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val dark = LocalSeedlyDark.current
     val success = if (dark) Color(0xFFA8D5A2) else Color(0xFF4D9B68)

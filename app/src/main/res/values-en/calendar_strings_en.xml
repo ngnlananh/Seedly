@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_morning">Good morning!</string>
+    <string name="calendar_afternoon">Good afternoon!</string>
+    <string name="calendar_evening">Good evening!</string>
+    <string name="calendar_slogan">A little each day,\nbetter every day.</string>
+    <string name="calendar_view_day">Day</string>
+    <string name="calendar_view_week">Week</string>
+    <string name="calendar_view_month">Month</string>
+    <string name="calendar_month_pattern">MMMM yyyy</string>
+    <string name="calendar_previous">Previous</string>
+    <string name="calendar_next">Next</string>
+    <string name="calendar_day_title">Activities of the day</string>
+    <string name="calendar_progress_today">Today’s progress</string>
+    <string name="calendar_progress_day">Progress of the day</string>
+    <string name="calendar_activities">activities</string>
+    <string name="calendar_complete_today">Great! You finished everything today.</string>
+    <string name="calendar_complete_day">Great! Everything for this day is done.</string>
+    <string name="calendar_keep_going">You are doing great!</string>
+    <string name="calendar_fresh_day">A new day is waiting for your seeds.</string>
+    <string name="calendar_overdue">Overdue</string>
+    <string name="calendar_week_title">This week’s schedule</string>
+    <string name="calendar_none">No activities yet</string>
+    <string name="calendar_done_count">%1$d/%2$d activities done</string>
+    <string name="calendar_no_type">Nothing of this type on this day.</string>
+</resources>
