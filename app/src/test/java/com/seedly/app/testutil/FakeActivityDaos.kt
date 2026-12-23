@@ -55,13 +55,13 @@ internal class FakeTaskDao : TaskDao {
         return updated
     }
 
-    override suspend fun setCompleted(id: String, completed: Boolean): Int {
+    override suspend fun setCompleted(id: String, completed: Boolean, completedAt: Long?): Int {
         if (failOnSetCompleted) error("Simulated setCompleted failure")
         var updated = 0
         tasks.value = tasks.value.map { task ->
             if (task.id == id) {
                 updated = 1
-                task.copy(isCompleted = completed)
+                task.copy(isCompleted = completed, completedAt = completedAt)
             } else {
                 task
             }

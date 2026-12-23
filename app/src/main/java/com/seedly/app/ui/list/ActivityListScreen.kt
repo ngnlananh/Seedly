@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -49,6 +50,7 @@ import com.seedly.app.settings.LocalSeedlyDark
 import com.seedly.app.ui.components.*
 import com.seedly.app.ui.editor.*
 import com.seedly.app.ui.home.HomeActivity
+import com.seedly.app.ui.home.canToggle
 import com.seedly.app.ui.home.HomeViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -185,7 +187,8 @@ internal fun ActivityListScreen(
                                     streak = (activity as? HomeActivity.Habit)?.let { streaks[it.record.habit.id] },
                                     onCompleted = { viewModel.setCompleted(activity, it, LocalDate.now(zone)) },
                                     onEdit = { viewModel.openEditor(activity) },
-                                    onDelete = { viewModel.askToDelete(activity) }
+                                    onDelete = { viewModel.askToDelete(activity) },
+                                    canToggle = activity.canToggle(LocalDate.now(zone), LocalDate.now(zone))
                                 )
                             }
                         }
@@ -406,7 +409,8 @@ internal fun ListCard(
     streak: StreakResult?,
     onCompleted: (Boolean) -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    canToggle: Boolean = true
 ) {
     val colors = MaterialTheme.colorScheme
     val input = activity.input
@@ -421,7 +425,7 @@ internal fun ListCard(
         modifier = if (done) Modifier.dashedBorder(colors.outline, 18.dp) else Modifier
     ) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            CompleteToggle(done, enabled = !busy, onChange = onCompleted)
+            CompleteToggle(done, enabled = !busy, onChange = onCompleted, locked = !canToggle)
             if (habit != null) {
                 Box(
                     Modifier.padding(start = 12.dp).size(44.dp)
@@ -564,15 +568,16 @@ private fun Meta(
 }
 
 @Composable
-internal fun CompleteToggle(done: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun CompleteToggle(done: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit, locked: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val dark = LocalSeedlyDark.current
     val success = if (dark) Color(0xFFA8D5A2) else Color(0xFF4D9B68)
     Box(
         Modifier
             .size(30.dp)
+            .alpha(if (locked) 0.35f else 1f)
             .clip(CircleShape)
-            .toggleable(value = done, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+            .toggleable(value = done, enabled = enabled && !locked, role = Role.Checkbox, onValueChange = onChange)
             .background(if (done) success else Color.Transparent, CircleShape)
             .border(1.dp, if (done) success else colors.outline, CircleShape),
         contentAlignment = Alignment.Center

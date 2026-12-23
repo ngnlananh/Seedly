@@ -85,3 +85,8 @@ internal fun activitiesOn(
         }
     }
 }
+
+internal fun HomeActivity.canToggle(date: LocalDate, today: LocalDate): Boolean {
+    val day = if (this is HomeActivity.Task) LocalDate.ofEpochDay(record.dueDay) else date
+    return completed || !day.isAfter(today)
+}

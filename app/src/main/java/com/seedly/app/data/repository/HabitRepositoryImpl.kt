@@ -107,6 +107,8 @@ class HabitRepositoryImpl @Inject constructor(
             val nextCompleted = !existing.isCompleted
             habitLogDao.upsertLog(
                 existing.copy(
+                    // Tick lại thì tính theo thời điểm lần sau
+                    completedAt = if (nextCompleted) now else existing.completedAt,
                     isCompleted = nextCompleted,
                     completedCount = if (nextCompleted) maxOf(1, existing.completedCount) else 0,
                     note = note.ifBlank { existing.note },

@@ -30,8 +30,8 @@ interface TaskDao {
         reminderTimeMinutes: Int?
     ): Int
 
-    @Query("UPDATE tasks SET isCompleted = :completed WHERE id = :id")
-    suspend fun setCompleted(id: String, completed: Boolean): Int
+    @Query("UPDATE tasks SET isCompleted = :completed, completedAt = :completedAt WHERE id = :id")
+    suspend fun setCompleted(id: String, completed: Boolean, completedAt: Long?): Int
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun deleteTask(id: String)

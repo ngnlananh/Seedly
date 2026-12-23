@@ -22,7 +22,7 @@ import com.seedly.app.data.local.entity.TaskEntity
         TaskEntity::class,
         HabitScheduleEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
@@ -53,6 +53,12 @@ abstract class SeedlyDatabase : RoomDatabase() {
                     """.trimIndent()
                 )
                 db.execSQL("CREATE INDEX index_tasks_createdAt ON tasks (createdAt)")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN completedAt INTEGER")
             }
         }
 

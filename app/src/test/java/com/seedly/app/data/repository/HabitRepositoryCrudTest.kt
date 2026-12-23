@@ -69,10 +69,18 @@ class HabitRepositoryCrudTest {
         assertEquals(true, forDate.log?.isCompleted)
         assertEquals(1, forDate.log?.completedCount)
 
+        val firstTick = forDate.log!!.completedAt
+
         repo.toggleHabitCompletion("h-2", date)
         forDate = repo.observeHabitsForDate(date).first().single()
         assertEquals(false, forDate.log?.isCompleted)
         assertEquals(0, forDate.log?.completedCount)
+
+        // Tick lại: vẫn một bản ghi, completedAt là giờ của lần sau
+        Thread.sleep(5)
+        repo.toggleHabitCompletion("h-2", date)
+        val log = repo.observeLogsByDate(date).first().single()
+        assertTrue(log.completedAt > firstTick)
 
         repo.deleteHabit("h-2")
         assertTrue(repo.observeHabitsForDate(date).first().isEmpty())

@@ -141,6 +141,14 @@ internal fun HomeScreen(
                         }
                         item("home_header") { HomeHeader(selected, today, visibleActivities.size) }
                         item("home_filters") { FilterChips(filter) { filter = it } }
+                        if (selected.isAfter(today) && visibleActivities.isNotEmpty()) {
+                            item("home_future_hint") {
+                                Text(
+                                    stringResource(R.string.calendar_future_locked),
+                                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         if (filtered.isEmpty()) {
                             item("home_empty") {
                                 if (visibleActivities.isEmpty()) {
@@ -279,6 +287,7 @@ private fun HomeListCard(
         streak = (activity as? HomeActivity.Habit)?.let { streaks[it.record.habit.id] },
         onCompleted = { viewModel.setCompleted(activity, it, date) },
         onEdit = { viewModel.openEditor(activity) },
-        onDelete = { viewModel.askToDelete(activity) }
+        onDelete = { viewModel.askToDelete(activity) },
+        canToggle = activity.canToggle(date, now.toLocalDate())
     )
 }
