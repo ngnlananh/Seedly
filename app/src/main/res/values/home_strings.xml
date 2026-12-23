@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="home_today_title">Hoạt động hôm nay</string>
+    <string name="home_item_count">%1$d mục</string>
     <string name="home_add">Thêm hoạt động</string>
     <string name="home_name">Tên hoạt động</string>
     <string name="home_done">Đã hoàn thành</string>

@@ -4,35 +4,92 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seedly.app.R
 import com.seedly.app.ui.components.*
 import com.seedly.app.ui.editor.*
+import com.seedly.app.ui.list.FilterChips
+import com.seedly.app.ui.list.ListCard
+import com.seedly.app.ui.list.ListSection
+import com.seedly.app.ui.list.SectionHeader
+import com.seedly.app.ui.list.StreakViewModel
+import com.seedly.app.ui.list.TypeFilter
+import com.seedly.app.ui.list.overdueBy
+import com.seedly.app.ui.list.wasLate
+import com.seedly.app.domain.streak.streakFor
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import java.time.format.DateTimeFormatter
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 
 @Composable
-internal fun HomeScreen(viewModel: HomeViewModel, editor: String?, zone: ZoneId) {
+internal fun HomeScreen(
+    viewModel: HomeViewModel,
+    editor: String?,
+    zone: ZoneId,
+    streakViewModel: StreakViewModel = hiltViewModel()
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val deleteTarget by viewModel.deleteTarget.collectAsStateWithLifecycle()
     val addLabel = stringResource(R.string.home_add)
     val activities = state.activities
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var now by remember(zone) { mutableStateOf(LocalDateTime.now(zone)) }
+    LaunchedEffect(zone, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = LocalDateTime.now(zone)
+                delay(60_000 - System.currentTimeMillis() % 60_000)
+            }
+        }
+    }
+    val today = now.toLocalDate()
+    val completedMillis by viewModel.completedAt.collectAsStateWithLifecycle()
+    val histories by streakViewModel.histories.collectAsStateWithLifecycle()
+    val streaks = remember(histories, now, zone) {
+        histories.associate { it.habit.id to streakFor(it.habit, it.logs, it.schedule, zone, now) }
+    }
+    var filter by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
+    var doneCollapsed by rememberSaveable { mutableStateOf(false) }
+    val visibleActivities = remember(activities, today, zone) {
+        activities.orEmpty().filter { it.isVisibleOn(today, zone) }
+    }
+    val filtered = visibleActivities.filter {
+        when (filter) {
+            TypeFilter.ALL -> true
+            TypeFilter.TASK -> it is HomeActivity.Task
+            TypeFilter.HABIT -> it is HomeActivity.Habit
+        }
+    }
+    val (done, pending) = filtered.partition { it.completed }
     val editing = activities?.firstOrNull { it.key == editor }
     val deleting = activities?.firstOrNull { it.key == deleteTarget }
 
-    LaunchedEffect(zone) { viewModel.load(LocalDate.now(zone)) }
+    LaunchedEffect(today) { viewModel.load(today) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load(LocalDate.now(zone)) }
     LaunchedEffect(activities, editor, deleteTarget) {
         if (activities != null) {
@@ -58,23 +115,40 @@ internal fun HomeScreen(viewModel: HomeViewModel, editor: String?, zone: ZoneId)
                 contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 88.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                if (activities.isEmpty()) {
+                item("home_header") {
+                    HomeHeader(today, visibleActivities.size)
+                }
+                item("home_filters") { FilterChips(filter) { filter = it } }
+                if (filtered.isEmpty()) {
                     item {
-                        EmptyState(
-                            stringResource(R.string.home_empty_title),
-                            stringResource(R.string.home_empty_message)
-                        ) {
-                            SeedlyButton(addLabel, { viewModel.openEditor() }, leadingIcon = Icons.Outlined.Add)
+                        if (visibleActivities.isEmpty()) {
+                            EmptyState(
+                                stringResource(R.string.home_empty_title),
+                                stringResource(R.string.home_empty_message)
+                            ) {
+                                SeedlyButton(addLabel, { viewModel.openEditor() }, leadingIcon = Icons.Outlined.Add)
+                            }
+                        } else {
+                            Text(
+                                "Hôm nay chưa có mục nào thuộc loại này.",
+                                Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
-                items(activities, key = { it.key }) { activity ->
-                    HomeActivityCard(
-                        activity,
-                        busy = state.busy,
-                        onCompleted = { viewModel.setCompleted(activity, it, LocalDate.now(zone)) },
-                        onEdit = { viewModel.openEditor(activity) }
-                    )
+                items(pending, key = { it.key }) { activity ->
+                    HomeListCard(activity, now, zone, state.busy, completedMillis[activity.key], streaks, viewModel)
+                }
+                if (done.isNotEmpty()) {
+                    item("home_done") {
+                        SectionHeader(ListSection.DONE, done.size, doneCollapsed) { doneCollapsed = !doneCollapsed }
+                    }
+                    if (!doneCollapsed) {
+                        items(done, key = { it.key }) { activity ->
+                            HomeListCard(activity, now, zone, state.busy, completedMillis[activity.key], streaks, viewModel)
+                        }
+                    }
                 }
             }
             FloatingActionButton(
@@ -125,46 +199,50 @@ internal fun HomeScreen(viewModel: HomeViewModel, editor: String?, zone: ZoneId)
 }
 
 @Composable
-private fun HomeActivityCard(
-    activity: HomeActivity,
-    busy: Boolean,
-    onCompleted: (Boolean) -> Unit,
-    onEdit: () -> Unit
-) {
-    val input = activity.input
-    val habit = input as? ActivityInput.Habit
-    ActivityCard(
-        title = input.title,
-        meta = activityDetails(input),
-        done = activity.completed,
-        onDoneChange = onCompleted,
-        icon = habit?.let { habitIcon(it.icon) },
-        iconColor = if (habit != null) habitDisplayColor(habit.color) else MaterialTheme.colorScheme.surface,
-        trailing = {
-            IconButton(onClick = onEdit, modifier = Modifier.size(38.dp), enabled = !busy) {
-                Icon(
-                    Icons.Outlined.MoreVert,
-                    stringResource(R.string.activity_edit_named, input.title),
-                    Modifier.size(22.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+private fun HomeHeader(today: LocalDate, count: Int) {
+    val colors = MaterialTheme.colorScheme
+    val locale = LocalConfiguration.current.locales[0]
+    val date = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)).uppercase(locale)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(date, color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.home_today_title), Modifier.weight(1f),
+                fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold
+            )
+            Surface(
+                shape = CircleShape, color = colors.surface,
+                border = BorderStroke(1.dp, colors.outlineVariant)
+            ) {
+                Text(
+                    stringResource(R.string.home_item_count, count),
+                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    fontSize = 12.sp, color = colors.onSurfaceVariant
                 )
             }
         }
-    )
-}
-
-@Composable
-private fun activityDetails(input: ActivityInput): String = when (input) {
-    is ActivityInput.Task -> listOf(
-        input.dueDate.format(ActivityDateFormat),
-        input.dueTime?.format(ActivityTimeFormat) ?: stringResource(R.string.activity_no_time),
-        stringArrayResource(R.array.activity_priorities)[input.priority.value]
-    ).joinToString(" · ")
-    is ActivityInput.Habit -> {
-        val weekdayLabels = stringArrayResource(R.array.activity_weekdays)
-        val days = input.weekdays.toSet().sorted().mapNotNull { weekdayLabels.getOrNull(it - 1) }
-        if (days.size == weekdayLabels.size) stringArrayResource(R.array.activity_frequencies)[0]
-        else days.joinToString(", ")
     }
 }
 
+@Composable
+private fun HomeListCard(
+    activity: HomeActivity,
+    now: LocalDateTime,
+    zone: ZoneId,
+    busy: Boolean,
+    completedMillis: Long?,
+    streaks: Map<String, com.seedly.app.domain.streak.StreakResult>,
+    viewModel: HomeViewModel
+) {
+    val completedAt = completedMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDateTime() }
+    val section = com.seedly.app.ui.list.sectionOf(activity.input, activity.completed, now, completedAt)
+        ?: ListSection.ACTIVE
+    ListCard(
+        activity, now, section, busy,
+        wasOverdue = wasLate(activity.input, completedAt),
+        streak = (activity as? HomeActivity.Habit)?.let { streaks[it.record.habit.id] },
+        onCompleted = { viewModel.setCompleted(activity, it, now.toLocalDate()) },
+        onEdit = { viewModel.openEditor(activity) },
+        onDelete = { viewModel.askToDelete(activity) }
+    )
+}

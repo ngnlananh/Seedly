@@ -1,1 +1,8 @@
-/build
+# Build outputs (mọi module)
+build/
+.kotlin/
+
+# Gradle & IDE local files
+.gradle/
+.gradle-local/
+.idea/

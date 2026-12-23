@@ -25,6 +25,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringArrayResource
@@ -293,7 +294,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
 }
 
 @Composable
-private fun FilterChips(selected: TypeFilter, onSelect: (TypeFilter) -> Unit) {
+internal fun FilterChips(selected: TypeFilter, onSelect: (TypeFilter) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TypeFilter.entries.forEach { filter ->
@@ -365,7 +366,7 @@ private fun SortRow(selected: SortMode, onSelect: (SortMode) -> Unit) {
 }
 
 @Composable
-private fun SectionHeader(section: ListSection, count: Int, collapsed: Boolean, onToggle: () -> Unit) {
+internal fun SectionHeader(section: ListSection, count: Int, collapsed: Boolean, onToggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val tint = if (section == ListSection.OVERDUE) colors.error else colors.onSurfaceVariant
     val icon = when (section) {
@@ -389,14 +390,14 @@ private fun SectionHeader(section: ListSection, count: Int, collapsed: Boolean, 
         Text(
             "$title ($count)",
             Modifier.weight(1f).padding(start = 8.dp),
-            color = tint, fontSize = 16.sp, fontWeight = FontWeight.Bold
+            color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
         )
         Icon(if (collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess, null, tint = colors.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun ListCard(
+internal fun ListCard(
     activity: HomeActivity,
     now: LocalDateTime,
     section: ListSection,
@@ -415,7 +416,7 @@ private fun ListCard(
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = colors.surface,
+        color = if (done) lerp(colors.background, colors.surface, 0.8f) else colors.surface,
         border = if (done) null else BorderStroke(1.dp, colors.outlineVariant),
         modifier = if (done) Modifier.dashedBorder(colors.outline, 18.dp) else Modifier
     ) {
@@ -493,7 +494,7 @@ private fun CardDetails(
                     }
                 } else if (late == null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Meta(Icons.Outlined.Schedule, time)
+                        Meta(if (input.dueTime == null) Icons.Outlined.EventAvailable else Icons.Outlined.Schedule, time)
                         Meta(Icons.Outlined.Flag, priority, flag)
                     }
                 } else if (input.dueDate == now.toLocalDate()) {
@@ -565,13 +566,15 @@ private fun Meta(
 @Composable
 private fun CompleteToggle(done: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val dark = LocalSeedlyDark.current
+    val success = if (dark) Color(0xFFA8D5A2) else Color(0xFF4D9B68)
     Box(
         Modifier
             .size(30.dp)
             .clip(CircleShape)
             .toggleable(value = done, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
-            .background(if (done) colors.primary else Color.Transparent, CircleShape)
-            .border(1.dp, if (done) colors.primary else colors.outline, CircleShape),
+            .background(if (done) success else Color.Transparent, CircleShape)
+            .border(1.dp, if (done) success else colors.outline, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         if (done) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = colors.onPrimary)
