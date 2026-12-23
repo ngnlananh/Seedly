@@ -5,6 +5,8 @@ import com.seedly.app.domain.model.HabitWithLog
 import com.seedly.app.ui.editor.ActivityInput
 import com.seedly.app.ui.editor.TaskPriority
 import com.seedly.app.ui.editor.toActivityTime
+import com.seedly.app.ui.list.HabitHistory
+import com.seedly.app.domain.streak.ScheduleVersion
 import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneId
@@ -46,14 +48,45 @@ internal sealed interface HomeActivity {
     }
 }
 
-internal fun Habit.isScheduledOn(date: LocalDate, zone: ZoneId): Boolean {
+/** [schedule] là lịch sử đổi lịch, để ngày quá khứ vẫn theo lịch cũ. */
+internal fun Habit.isScheduledOn(date: LocalDate, zone: ZoneId, schedule: List<ScheduleVersion> = emptyList()): Boolean {
     val start = startDay?.let(LocalDate::ofEpochDay)
         ?: Instant.ofEpochMilli(createdAt).atZone(zone).toLocalDate()
-    return !date.isBefore(start) && date.dayOfWeek.value in frequencyDays
+    if (date.isBefore(start)) return false
+    val version = schedule.lastOrNull { !it.from.isAfter(date) } ?: schedule.firstOrNull()
+    return version?.weekdays?.contains(date.dayOfWeek) ?: (date.dayOfWeek.value in frequencyDays)
 }
 
-internal fun HomeActivity.isVisibleOn(date: LocalDate, zone: ZoneId): Boolean =
+internal fun HomeActivity.isVisibleOn(
+    date: LocalDate,
+    zone: ZoneId,
+    schedule: List<ScheduleVersion> = emptyList()
+): Boolean =
     when (this) {
         is HomeActivity.Task -> record.dueDay == date.toEpochDay()
-        is HomeActivity.Habit -> record.habit.isScheduledOn(date, zone)
+        is HomeActivity.Habit -> record.habit.isScheduledOn(date, zone, schedule)
     }
+
+/** Hoạt động của ngày [date]; thói quen mang trạng thái hoàn thành của đúng ngày đó. */
+internal fun activitiesOn(
+    activities: List<HomeActivity>,
+    histories: Map<String, HabitHistory>,
+    date: LocalDate,
+    zone: ZoneId
+): List<HomeActivity> {
+    val day = date.toString()
+    return activities.mapNotNull { activity ->
+        val history = (activity as? HomeActivity.Habit)?.let { histories[it.record.habit.id] }
+        when {
+            !activity.isVisibleOn(date, zone, history?.schedule.orEmpty()) -> null
+            activity is HomeActivity.Habit ->
+                HomeActivity.Habit(activity.record.copy(log = history?.logs?.firstOrNull { it.date == day }))
+            else -> activity
+        }
+    }
+}
+
+internal fun HomeActivity.canToggle(date: LocalDate, today: LocalDate): Boolean {
+    val day = if (this is HomeActivity.Task) LocalDate.ofEpochDay(record.dueDay) else date
+    return completed || !day.isAfter(today)
+}

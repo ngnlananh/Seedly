@@ -13,5 +13,6 @@ data class TaskEntity(
     val priority: Int,
     val reminderTimeMinutes: Int?,
     val isCompleted: Boolean,
-    val createdAt: Long
+    val createdAt: Long,
+    val completedAt: Long? = null
 )

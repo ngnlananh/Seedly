@@ -139,12 +139,21 @@ internal class HomeViewModel @Inject constructor(
         }
     }
 
-    fun setCompleted(activity: HomeActivity, completed: Boolean, date: LocalDate) {
-        if (activity.completed == completed) return
+    fun setCompleted(
+        activity: HomeActivity,
+        completed: Boolean,
+        date: LocalDate,
+        today: LocalDate = LocalDate.now()
+    ) {
+        if (activity.completed == completed || !activity.canToggle(date, today)) return
         mutate(R.string.activity_completion_error) {
             when (activity) {
                 is HomeActivity.Task -> {
-                    check(tasks.setCompleted(activity.record.id, completed) == 1)
+                    check(tasks.setCompleted(
+                        activity.record.id,
+                        completed,
+                        if (completed) System.currentTimeMillis() else null
+                    ) == 1)
                     completions?.mark(activity.key, completed)
                     if (completed) {
                         reminderScheduler.cancelTask(activity.record.id)
