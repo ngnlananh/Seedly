@@ -26,7 +26,11 @@ object DatabaseModule {
             context,
             SeedlyDatabase::class.java,
             SeedlyDatabase.DATABASE_NAME
-        ).addMigrations(SeedlyDatabase.MIGRATION_1_2, SeedlyDatabase.MIGRATION_2_3).build()
+        ).addMigrations(
+            SeedlyDatabase.MIGRATION_1_2,
+            SeedlyDatabase.MIGRATION_2_3,
+            SeedlyDatabase.MIGRATION_3_4
+        ).build()
     }
 
     @Provides

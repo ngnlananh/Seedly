@@ -34,7 +34,7 @@ class ActivityRoomTest {
                 assertEquals(true, habits.observeHabitsForDate("2026-12-17").first().single().log?.isCompleted)
 
                 db.taskDao().insertTask(expectedTask)
-                assertEquals(1, db.taskDao().setCompleted("task", true))
+                assertEquals(1, db.taskDao().setCompleted("task", true, 1L))
                 assertEquals(1, db.taskDao().updateTask("task", "Edited task", 20_812, 600, 2, 540))
                 assertTrue(habits.updateHabit(habit.copy(title = "Edited habit", startDay = 20_811)))
             }

@@ -24,4 +24,5 @@
     <string name="calendar_none">Chưa có hoạt động nào</string>
     <string name="calendar_done_count">%1$d/%2$d hoạt động hoàn thành</string>
     <string name="calendar_no_type">Ngày này chưa có mục nào thuộc loại này.</string>
+    <string name="calendar_future_locked">Chưa tới ngày nên chưa thể đánh dấu hoàn thành.</string>
 </resources>

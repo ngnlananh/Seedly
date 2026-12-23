@@ -289,7 +289,7 @@ internal fun CompactCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        CompleteToggle(done, enabled = !busy, onChange = onCompleted)
+        CompleteToggle(done, enabled = !busy, onChange = onCompleted, locked = !activity.canToggle(date, today))
         if (input is ActivityInput.Habit) {
             Box(
                 Modifier.size(36.dp).background(habitDisplayColor(input.color), RoundedCornerShape(10.dp)),

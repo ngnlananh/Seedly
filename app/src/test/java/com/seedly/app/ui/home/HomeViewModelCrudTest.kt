@@ -134,6 +134,23 @@ class HomeViewModelCrudTest {
     }
 
     @Test
+    fun taskCompletionTimeIsSavedAndCleared() = runTest(testDispatcher) {
+        viewModel.load(today)
+        advanceUntilIdle()
+        viewModel.save(null, ActivityInput.Task("Task", today, null, TaskPriority.LOW, null))
+        advanceUntilIdle()
+        fun task() = viewModel.state.value.activities?.single() as HomeActivity.Task
+
+        viewModel.setCompleted(task(), true, today)
+        advanceUntilIdle()
+        assertTrue(task().record.completedAt != null)
+
+        viewModel.setCompleted(task(), false, today)
+        advanceUntilIdle()
+        assertNull(task().record.completedAt)
+    }
+
+    @Test
     fun habitAddEditCompletionAndDeleteFlow() = runTest(testDispatcher) {
         viewModel.load(today)
         advanceUntilIdle()
