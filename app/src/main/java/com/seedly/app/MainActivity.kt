@@ -1,5 +1,6 @@
 package com.seedly.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -11,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.seedly.app.reminder.ReminderNotificationManager
 import com.seedly.app.settings.AppSettingsTheme
 import com.seedly.app.settings.SettingsViewModel
 import com.seedly.app.settings.isDark
@@ -21,9 +25,13 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val settingsViewModel: SettingsViewModel by viewModels()
+    private var openHomeSignal by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.getBooleanExtra(ReminderNotificationManager.EXTRA_OPEN_HOME, false) == true) {
+            openHomeSignal++
+        }
         setContent {
             val saved by settingsViewModel.settings.collectAsState()
             val settings = saved ?: return@setContent
@@ -36,9 +44,18 @@ class MainActivity : ComponentActivity() {
                 SeedlyNavGraph(
                     settings = settings,
                     onSettingsChange = settingsViewModel::update,
+                    openHomeSignal = openHomeSignal,
                     modifier = Modifier.fillMaxSize()
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(ReminderNotificationManager.EXTRA_OPEN_HOME, false)) {
+            openHomeSignal++
         }
     }
 }

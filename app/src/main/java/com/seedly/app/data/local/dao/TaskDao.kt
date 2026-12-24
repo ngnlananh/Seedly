@@ -15,6 +15,12 @@ interface TaskDao {
     @Query("SELECT * FROM tasks")
     suspend fun getAllTasks(): List<TaskEntity>
 
+    @Query("SELECT * FROM tasks WHERE isCompleted = 0")
+    suspend fun getActiveTasks(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
+    suspend fun getTaskById(id: String): TaskEntity?
+
     @Insert
     suspend fun insertTask(task: TaskEntity)
 

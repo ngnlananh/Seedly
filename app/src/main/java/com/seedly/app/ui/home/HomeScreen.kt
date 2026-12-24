@@ -1,5 +1,9 @@
 package com.seedly.app.ui.home
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -26,6 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seedly.app.R
+import com.seedly.app.reminder.NotificationPermissionHelper
 import com.seedly.app.ui.components.*
 import com.seedly.app.ui.editor.*
 import com.seedly.app.ui.list.FilterChips
@@ -93,6 +99,10 @@ internal fun HomeScreen(
     val (done, pending) = filtered.partition { it.completed }
     val editing = activities?.firstOrNull { it.key == editor }
     val deleting = activities?.firstOrNull { it.key == deleteTarget }
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
 
     LaunchedEffect(today) { viewModel.load(today) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load(LocalDate.now(zone)) }
@@ -223,7 +233,16 @@ internal fun HomeScreen(
                 saving = state.busy,
                 saveError = state.message,
                 onDismiss = viewModel::closeEditor,
-                onSave = { viewModel.save(editing, it) },
+                onSave = { input ->
+                    val hasReminder = input.reminder != null || (input is ActivityInput.Task && input.dueTime != null)
+                    if (hasReminder &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !NotificationPermissionHelper.hasRuntimeNotificationPermission(context)
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    viewModel.save(editing, input)
+                },
                 onDelete = editing?.let { activity -> { viewModel.askToDelete(activity) } }
             )
         }

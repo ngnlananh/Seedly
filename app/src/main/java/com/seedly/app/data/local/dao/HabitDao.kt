@@ -34,6 +34,9 @@ interface HabitDao {
     @Query("SELECT * FROM habits WHERE isArchived = 0 ORDER BY createdAt DESC")
     fun observeActiveHabits(): Flow<List<HabitEntity>>
 
+    @Query("SELECT * FROM habits WHERE isArchived = 0")
+    suspend fun getActiveHabits(): List<HabitEntity>
+
     @Query("SELECT * FROM habits ORDER BY createdAt DESC")
     fun observeAllHabits(): Flow<List<HabitEntity>>
 
