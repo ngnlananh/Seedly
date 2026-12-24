@@ -3,6 +3,7 @@ package com.seedly.app.data.local.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Upsert
 import com.seedly.app.data.local.entity.TaskEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -11,8 +12,14 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY createdAt DESC")
     fun observeTasks(): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM tasks")
+    suspend fun getAllTasks(): List<TaskEntity>
+
     @Insert
     suspend fun insertTask(task: TaskEntity)
+
+    @Upsert
+    suspend fun upsertTasks(tasks: List<TaskEntity>)
 
     @Query(
         """

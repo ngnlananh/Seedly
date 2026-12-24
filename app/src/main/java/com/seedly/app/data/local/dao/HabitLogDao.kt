@@ -14,8 +14,14 @@ interface HabitLogDao {
     @Upsert
     suspend fun upsertLog(log: HabitLogEntity)
 
+    @Upsert
+    suspend fun upsertLogs(logs: List<HabitLogEntity>)
+
     @Update
     suspend fun updateLog(log: HabitLogEntity)
+
+    @Query("SELECT * FROM habit_logs")
+    suspend fun getAllLogs(): List<HabitLogEntity>
 
     @Delete
     suspend fun deleteLog(log: HabitLogEntity)

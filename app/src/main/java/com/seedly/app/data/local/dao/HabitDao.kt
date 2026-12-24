@@ -13,8 +13,14 @@ interface HabitDao {
     @Upsert
     suspend fun upsertHabit(habit: HabitEntity)
 
+    @Upsert
+    suspend fun upsertHabits(habits: List<HabitEntity>)
+
     @Update
     suspend fun updateHabit(habit: HabitEntity): Int
+
+    @Query("SELECT * FROM habits")
+    suspend fun getAllHabits(): List<HabitEntity>
 
     @Query("DELETE FROM habits WHERE id = :habitId")
     suspend fun deleteHabitById(habitId: String)
