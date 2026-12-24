@@ -68,7 +68,9 @@ fun MainScreen(
     onChange: ((AppSettings) -> AppSettings) -> Unit,
     authState: AuthState = AuthState.Guest,
     onSignOut: (() -> Unit)? = null,
-    openHomeSignal: Int = 0
+    openHomeSignal: Int = 0,
+    shouldRequestNotificationPermission: Boolean = false,
+    onNotificationPermissionRequested: () -> Unit = {}
 ) {
     val nav = rememberNavController()
     val context = LocalContext.current
@@ -81,13 +83,19 @@ fun MainScreen(
         ActivityResultContracts.RequestPermission()
     ) { }
 
-    LaunchedEffect(Unit) {
-        if (!askedNotificationPermission &&
+    val shouldAskForCurrentUser = authState is AuthState.Guest || shouldRequestNotificationPermission
+
+    LaunchedEffect(shouldAskForCurrentUser) {
+        if (shouldAskForCurrentUser &&
+            !askedNotificationPermission &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !NotificationPermissionHelper.hasRuntimeNotificationPermission(context)
         ) {
             askedNotificationPermission = true
+            onNotificationPermissionRequested()
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else if (shouldRequestNotificationPermission) {
+            onNotificationPermissionRequested()
         }
     }
 

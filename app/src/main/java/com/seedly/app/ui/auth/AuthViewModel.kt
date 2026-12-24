@@ -39,6 +39,14 @@ class AuthViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    private val _shouldRequestNotificationPermission = MutableStateFlow(false)
+    val shouldRequestNotificationPermission: StateFlow<Boolean> =
+        _shouldRequestNotificationPermission.asStateFlow()
+
+    fun consumeNotificationPermissionRequest() {
+        _shouldRequestNotificationPermission.value = false
+    }
+
     fun onModeChange(isLoginMode: Boolean) {
         _uiState.update {
             it.copy(
@@ -96,6 +104,9 @@ class AuthViewModel @Inject constructor(
 
             result
                 .onSuccess {
+                    if (!current.isLoginMode) {
+                        _shouldRequestNotificationPermission.value = true
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -123,6 +134,7 @@ class AuthViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
             continueAsGuestUseCase()
                 .onSuccess {
+                    _shouldRequestNotificationPermission.value = true
                     _uiState.update { it.copy(isLoading = false) }
                 }
                 .onFailure { error ->

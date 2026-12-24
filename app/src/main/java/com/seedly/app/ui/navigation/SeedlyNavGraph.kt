@@ -31,6 +31,7 @@ fun SeedlyNavGraph(
 ) {
     val authState by authViewModel.authState.collectAsStateWithLifecycle()
     val uiState by authViewModel.uiState.collectAsStateWithLifecycle()
+    val shouldRequestNotificationPermission by authViewModel.shouldRequestNotificationPermission.collectAsStateWithLifecycle()
 
     if (authState is AuthState.Loading) {
         Box(
@@ -97,7 +98,9 @@ fun SeedlyNavGraph(
                 onChange = onSettingsChange,
                 authState = authState,
                 onSignOut = authViewModel::onSignOut,
-                openHomeSignal = openHomeSignal
+                openHomeSignal = openHomeSignal,
+                shouldRequestNotificationPermission = shouldRequestNotificationPermission,
+                onNotificationPermissionRequested = authViewModel::consumeNotificationPermissionRequest
             )
         }
     }
