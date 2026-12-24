@@ -23,6 +23,12 @@ internal class FakeTaskDao : TaskDao {
         list.sortedByDescending { it.createdAt }
     }
 
+    override suspend fun getActiveTasks(): List<TaskEntity> =
+        tasks.value.filterNot { it.isCompleted }
+
+    override suspend fun getTaskById(id: String): TaskEntity? =
+        tasks.value.firstOrNull { it.id == id }
+
     override suspend fun insertTask(task: TaskEntity) {
         if (failOnInsert) error("Simulated insertTask failure")
         tasks.value = tasks.value + task
@@ -118,6 +124,9 @@ internal class FakeHabitDao(
 
     override fun observeActiveHabits(): Flow<List<HabitEntity>> =
         habits.map { list -> list.filterNot { it.isArchived }.sortedByDescending { it.createdAt } }
+
+    override suspend fun getActiveHabits(): List<HabitEntity> =
+        habits.value.filterNot { it.isArchived }
 
     override fun observeAllHabits(): Flow<List<HabitEntity>> =
         habits.map { list -> list.sortedByDescending { it.createdAt } }

@@ -1,5 +1,9 @@
 package com.seedly.app
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -20,11 +24,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +48,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.seedly.app.domain.model.AuthState
+import com.seedly.app.reminder.NotificationPermissionHelper
 import com.seedly.app.settings.AppSettings
 import com.seedly.app.ui.home.HomeScreen
 import com.seedly.app.ui.home.HomeViewModel
@@ -57,12 +67,47 @@ fun MainScreen(
     settings: AppSettings,
     onChange: ((AppSettings) -> AppSettings) -> Unit,
     authState: AuthState = AuthState.Guest,
-    onSignOut: (() -> Unit)? = null
+    onSignOut: (() -> Unit)? = null,
+    openHomeSignal: Int = 0,
+    shouldRequestNotificationPermission: Boolean = false,
+    onNotificationPermissionRequested: () -> Unit = {}
 ) {
     val nav = rememberNavController()
+    val context = LocalContext.current
     val current = nav.currentBackStackEntryAsState().value?.destination?.route
     val homeViewModel: HomeViewModel = hiltViewModel()
     val activityEditor by homeViewModel.editor.collectAsStateWithLifecycle()
+
+    var askedNotificationPermission by rememberSaveable { mutableStateOf(false) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    val shouldAskForCurrentUser = authState is AuthState.Guest || shouldRequestNotificationPermission
+
+    LaunchedEffect(shouldAskForCurrentUser) {
+        if (shouldAskForCurrentUser &&
+            !askedNotificationPermission &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !NotificationPermissionHelper.hasRuntimeNotificationPermission(context)
+        ) {
+            askedNotificationPermission = true
+            onNotificationPermissionRequested()
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else if (shouldRequestNotificationPermission) {
+            onNotificationPermissionRequested()
+        }
+    }
+
+    LaunchedEffect(openHomeSignal) {
+        if (openHomeSignal > 0 && current != Tab.HOME.route) {
+            nav.navigate(Tab.HOME.route) {
+                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
 
     Scaffold(
         modifier = if (activityEditor != null && (current == Tab.HOME.route || current == Tab.LIST.route)) Modifier.blur(2.dp) else Modifier,

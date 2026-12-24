@@ -18,7 +18,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.Manifest
 import android.app.TimePickerDialog
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.clip
@@ -27,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import com.google.firebase.auth.FirebaseAuth
 import com.seedly.app.R
 import com.seedly.app.domain.model.AuthState
+import com.seedly.app.reminder.NotificationPermissionHelper
 import com.seedly.app.ui.components.SeedlyCard
 import com.seedly.app.ui.components.SeedlyListItem
 import com.seedly.app.ui.components.SeedlySwitch
@@ -40,6 +45,16 @@ fun SettingsScreen(
     onSignOut: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    val requestNotificationPermissionIfNeeded = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !NotificationPermissionHelper.hasRuntimeNotificationPermission(context)
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     val version = remember {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
     }
@@ -97,14 +112,22 @@ fun SettingsScreen(
                                 }, hour, minute, true).show()
                             }
                         ) { Text("%02d:%02d".format(hour, minute), fontSize = 12.sp) }
-                        AppSwitch(s.dailyReminder) { on -> onChange { it.copy(dailyReminder = on) } }
+                        AppSwitch(s.dailyReminder) { on ->
+                            if (on) requestNotificationPermissionIfNeeded()
+                            onChange { it.copy(dailyReminder = on) }
+                        }
                     }
                 }
                 HorizontalDivider()
                 SettingRow(
                     Icons.Outlined.LocalFireDepartment,
                     text(R.string.settings_streak), text(R.string.settings_streak_sub)
-                ) { AppSwitch(s.streakAlert) { on -> onChange { it.copy(streakAlert = on) } } }
+                ) {
+                    AppSwitch(s.streakAlert) { on ->
+                        if (on) requestNotificationPermissionIfNeeded()
+                        onChange { it.copy(streakAlert = on) }
+                    }
+                }
                 HorizontalDivider()
                 SettingRow(
                     Icons.AutoMirrored.Outlined.VolumeUp,

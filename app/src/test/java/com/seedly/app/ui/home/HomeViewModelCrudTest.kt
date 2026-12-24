@@ -2,7 +2,10 @@ package com.seedly.app.ui.home
 
 import androidx.lifecycle.SavedStateHandle
 import com.seedly.app.R
+import com.seedly.app.data.local.entity.HabitEntity
+import com.seedly.app.data.local.entity.TaskEntity
 import com.seedly.app.data.repository.HabitRepositoryImpl
+import com.seedly.app.reminder.ActivityReminderScheduler
 import com.seedly.app.testutil.FakeHabitDao
 import com.seedly.app.testutil.FakeHabitLogDao
 import com.seedly.app.testutil.FakeTaskDao
@@ -50,7 +53,21 @@ class HomeViewModelCrudTest {
         scheduleDao = com.seedly.app.testutil.FakeHabitScheduleDao()
         scheduleRepo = com.seedly.app.data.repository.HabitScheduleRepository(scheduleDao)
         completionLog = com.seedly.app.testutil.FakeCompletionLog()
-        viewModel = HomeViewModel(taskDao, habitRepo, scheduleRepo, SavedStateHandle(), completionLog)
+        viewModel = HomeViewModel(taskDao, habitRepo, FakeReminderScheduler(), scheduleRepo, SavedStateHandle(), completionLog)
+    }
+
+    private class FakeReminderScheduler : ActivityReminderScheduler {
+        override suspend fun scheduleTask(task: TaskEntity) = Unit
+        override suspend fun scheduleTaskById(taskId: String) = Unit
+        override fun cancelTask(taskId: String) = Unit
+        override suspend fun scheduleHabit(habit: HabitEntity) = Unit
+        override suspend fun scheduleHabitById(habitId: String) = Unit
+        override fun cancelHabit(habitId: String) = Unit
+        override suspend fun scheduleDailyReminder() = Unit
+        override fun cancelDailyReminder() = Unit
+        override suspend fun scheduleStreakAlert() = Unit
+        override fun cancelStreakAlert() = Unit
+        override suspend fun rescheduleAll() = Unit
     }
 
     @After
@@ -260,7 +277,7 @@ class HomeViewModelCrudTest {
         advanceUntilIdle()
         val task = viewModel.state.value.activities?.single() as HomeActivity.Task
 
-        // askToDelete sets deleteTarget
+        // askToDelete sets deleteTarget even when editor is not open, and cancelDelete clears it
         viewModel.askToDelete(task)
         assertEquals(task.key, viewModel.deleteTarget.value)
         viewModel.cancelDelete()
