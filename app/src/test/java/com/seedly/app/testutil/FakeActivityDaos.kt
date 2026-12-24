@@ -23,6 +23,8 @@ internal class FakeTaskDao : TaskDao {
         list.sortedByDescending { it.createdAt }
     }
 
+    override suspend fun getAllTasks(): List<TaskEntity> = tasks.value
+
     override suspend fun getActiveTasks(): List<TaskEntity> =
         tasks.value.filterNot { it.isCompleted }
 
@@ -32,6 +34,13 @@ internal class FakeTaskDao : TaskDao {
     override suspend fun insertTask(task: TaskEntity) {
         if (failOnInsert) error("Simulated insertTask failure")
         tasks.value = tasks.value + task
+    }
+
+    override suspend fun upsertTasks(tasks: List<TaskEntity>) {
+        if (failOnInsert) error("Simulated upsertTasks failure")
+        val byId = this.tasks.value.associateBy { it.id }.toMutableMap()
+        tasks.forEach { byId[it.id] = it }
+        this.tasks.value = byId.values.toList()
     }
 
     override suspend fun updateTask(
@@ -101,6 +110,12 @@ internal class FakeHabitDao(
         }
     }
 
+    override suspend fun upsertHabits(habits: List<HabitEntity>) {
+        habits.forEach { upsertHabit(it) }
+    }
+
+    override suspend fun getAllHabits(): List<HabitEntity> = habits.value
+
     override suspend fun updateHabit(habit: HabitEntity): Int {
         if (failOnUpdate) error("Simulated updateHabit failure")
         val existingIndex = habits.value.indexOfFirst { it.id == habit.id }
@@ -150,6 +165,12 @@ internal class FakeHabitLogDao : HabitLogDao {
         }
     }
 
+    override suspend fun upsertLogs(logs: List<HabitLogEntity>) {
+        logs.forEach { upsertLog(it) }
+    }
+
+    override suspend fun getAllLogs(): List<HabitLogEntity> = logs.value
+
     override suspend fun updateLog(log: HabitLogEntity) {
         logs.value = logs.value.map { if (it.id == log.id) log else it }
     }
@@ -184,6 +205,9 @@ internal class FakeHabitScheduleDao : com.seedly.app.data.local.dao.HabitSchedul
 
     override fun observeAll(): Flow<List<com.seedly.app.data.local.entity.HabitScheduleEntity>> = schedules
 
+    override suspend fun getAllSchedules(): List<com.seedly.app.data.local.entity.HabitScheduleEntity> =
+        schedules.value
+
     override suspend fun count(habitId: String): Int =
         schedules.value.count { it.habitId == habitId }
 
@@ -196,6 +220,10 @@ internal class FakeHabitScheduleDao : com.seedly.app.data.local.dao.HabitSchedul
         } else {
             schedules.value + schedule
         }
+    }
+
+    override suspend fun upsertSchedules(schedules: List<com.seedly.app.data.local.entity.HabitScheduleEntity>) {
+        schedules.forEach { upsert(it) }
     }
 
     override suspend fun deleteFor(habitId: String) {

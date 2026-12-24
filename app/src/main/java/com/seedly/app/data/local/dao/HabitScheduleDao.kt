@@ -13,11 +13,17 @@ abstract class HabitScheduleDao {
     @Query("SELECT * FROM habit_schedules")
     abstract fun observeAll(): Flow<List<HabitScheduleEntity>>
 
+    @Query("SELECT * FROM habit_schedules")
+    abstract suspend fun getAllSchedules(): List<HabitScheduleEntity>
+
     @Query("SELECT COUNT(*) FROM habit_schedules WHERE habitId = :habitId")
     abstract suspend fun count(habitId: String): Int
 
     @Upsert
     abstract suspend fun upsert(schedule: HabitScheduleEntity)
+
+    @Upsert
+    abstract suspend fun upsertSchedules(schedules: List<HabitScheduleEntity>)
 
     @Query("DELETE FROM habit_schedules WHERE habitId = :habitId")
     abstract suspend fun deleteFor(habitId: String)

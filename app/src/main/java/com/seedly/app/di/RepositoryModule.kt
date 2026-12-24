@@ -1,5 +1,7 @@
 package com.seedly.app.di
 
+import com.seedly.app.data.remote.FirestoreSyncDataSource
+import com.seedly.app.data.remote.SyncRemoteDataSource
 import com.seedly.app.data.repository.AuthRepositoryImpl
 import com.seedly.app.data.repository.HabitRepositoryImpl
 import com.seedly.app.domain.repository.AuthRepository
@@ -25,4 +27,10 @@ abstract class RepositoryModule {
     abstract fun bindAuthRepository(
         impl: AuthRepositoryImpl
     ): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncRemoteDataSource(
+        impl: FirestoreSyncDataSource
+    ): SyncRemoteDataSource
 }
