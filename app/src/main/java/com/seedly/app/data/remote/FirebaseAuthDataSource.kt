@@ -1,5 +1,11 @@
 package com.seedly.app.data.remote
 
+import android.content.Context
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
@@ -13,7 +19,8 @@ import javax.inject.Singleton
 
 @Singleton
 class FirebaseAuthDataSource @Inject constructor(
-    private val firebaseAuth: FirebaseAuth
+    private val firebaseAuth: FirebaseAuth,
+    @ApplicationContext private val context: Context
 ) {
     val authStateFlow: Flow<FirebaseUser?> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -62,7 +69,12 @@ class FirebaseAuthDataSource @Inject constructor(
         firebaseAuth.sendPasswordResetEmail(email).await()
     }
 
-    fun signOut() {
+    @Suppress("DEPRECATION")
+    suspend fun signOut() {
         firebaseAuth.signOut()
+        runCatching {
+            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+        }
+        GoogleSignIn.getClient(context, GoogleSignInOptions.DEFAULT_SIGN_IN).signOut()
     }
 }

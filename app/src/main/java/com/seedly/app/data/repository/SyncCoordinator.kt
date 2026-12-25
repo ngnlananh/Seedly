@@ -1,5 +1,6 @@
 package com.seedly.app.data.repository
 
+import com.seedly.app.reminder.ActivityReminderScheduler
 import android.content.Context
 import android.util.Log
 import com.seedly.app.data.local.dao.SyncQueueDao
@@ -33,7 +34,8 @@ class SyncCoordinator @Inject constructor(
     private val authRepository: AuthRepository,
     private val syncRepository: FirestoreSyncRepository,
     private val syncQueueDao: SyncQueueDao,
-    private val networkMonitor: NetworkMonitor
+    private val networkMonitor: NetworkMonitor,
+    private val reminderScheduler: ActivityReminderScheduler
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var started = false
@@ -79,6 +81,7 @@ class SyncCoordinator @Inject constructor(
             } else {
                 syncRepository.syncIfNeeded(uid)
             }
+            reminderScheduler.rescheduleAll()
             _syncState.value = SyncState.Synced
         } catch (e: CancellationException) {
             throw e
