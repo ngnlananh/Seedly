@@ -9,10 +9,12 @@ import com.seedly.app.data.local.converter.RoomConverters
 import com.seedly.app.data.local.dao.HabitDao
 import com.seedly.app.data.local.dao.HabitLogDao
 import com.seedly.app.data.local.dao.HabitScheduleDao
+import com.seedly.app.data.local.dao.SyncQueueDao
 import com.seedly.app.data.local.dao.TaskDao
 import com.seedly.app.data.local.entity.HabitEntity
 import com.seedly.app.data.local.entity.HabitLogEntity
 import com.seedly.app.data.local.entity.HabitScheduleEntity
+import com.seedly.app.data.local.entity.SyncOperationEntity
 import com.seedly.app.data.local.entity.TaskEntity
 
 @Database(
@@ -20,9 +22,10 @@ import com.seedly.app.data.local.entity.TaskEntity
         HabitEntity::class,
         HabitLogEntity::class,
         TaskEntity::class,
-        HabitScheduleEntity::class
+        HabitScheduleEntity::class,
+        SyncOperationEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
@@ -31,6 +34,7 @@ abstract class SeedlyDatabase : RoomDatabase() {
     abstract fun habitLogDao(): HabitLogDao
     abstract fun taskDao(): TaskDao
     abstract fun habitScheduleDao(): HabitScheduleDao
+    abstract fun syncQueueDao(): SyncQueueDao
 
     companion object {
         const val DATABASE_NAME = "seedly.db"
@@ -70,6 +74,26 @@ abstract class SeedlyDatabase : RoomDatabase() {
                             "effectiveFrom INTEGER NOT NULL, " +
                             "weekdays TEXT NOT NULL, " +
                             "PRIMARY KEY(habitId, effectiveFrom))"
+                )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE tasks SET updatedAt = COALESCE(completedAt, createdAt)")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN isSynced INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE habit_schedules ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS sync_queue (
+                        entityType TEXT NOT NULL,
+                        entityId TEXT NOT NULL,
+                        operation TEXT NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        PRIMARY KEY(entityType, entityId)
+                    )
+                    """.trimIndent()
                 )
             }
         }

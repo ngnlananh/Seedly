@@ -10,5 +10,6 @@ import androidx.room.Entity
 data class HabitScheduleEntity(
     val habitId: String,
     val effectiveFrom: Long,
-    val weekdays: String
+    val weekdays: String,
+    val updatedAt: Long = 0L
 )

@@ -87,6 +87,8 @@ fun SeedlyNavGraph(
                 onTogglePasswordVisibility = authViewModel::onTogglePasswordVisibility,
                 onToggleConfirmPasswordVisibility = authViewModel::onToggleConfirmPasswordVisibility,
                 onSubmit = authViewModel::onSubmit,
+                onGoogleSignInStart = authViewModel::onSignInWithGoogleStart,
+                onGoogleSignInOutcome = authViewModel::onGoogleSignInOutcome,
                 onContinueAsGuest = authViewModel::onContinueAsGuest,
                 onForgotPassword = authViewModel::onForgotPassword
             )

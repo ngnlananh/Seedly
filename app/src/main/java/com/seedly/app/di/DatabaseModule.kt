@@ -6,6 +6,7 @@ import com.seedly.app.data.local.SeedlyDatabase
 import com.seedly.app.data.local.dao.HabitDao
 import com.seedly.app.data.local.dao.HabitLogDao
 import com.seedly.app.data.local.dao.HabitScheduleDao
+import com.seedly.app.data.local.dao.SyncQueueDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -29,7 +30,8 @@ object DatabaseModule {
         ).addMigrations(
             SeedlyDatabase.MIGRATION_1_2,
             SeedlyDatabase.MIGRATION_2_3,
-            SeedlyDatabase.MIGRATION_3_4
+            SeedlyDatabase.MIGRATION_3_4,
+            SeedlyDatabase.MIGRATION_4_5
         ).build()
     }
 
@@ -50,4 +52,7 @@ object DatabaseModule {
 
     @Provides
     fun provideTaskDao(database: SeedlyDatabase) = database.taskDao()
+
+    @Provides
+    fun provideSyncQueueDao(database: SeedlyDatabase): SyncQueueDao = database.syncQueueDao()
 }

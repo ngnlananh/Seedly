@@ -30,7 +30,8 @@ interface TaskDao {
     @Query(
         """
         UPDATE tasks SET title = :title, dueDay = :dueDay, dueTimeMinutes = :dueTimeMinutes,
-            priority = :priority, reminderTimeMinutes = :reminderTimeMinutes
+            priority = :priority, reminderTimeMinutes = :reminderTimeMinutes,
+            updatedAt = :updatedAt, isSynced = 0
         WHERE id = :id
         """
     )
@@ -40,12 +41,21 @@ interface TaskDao {
         dueDay: Long,
         dueTimeMinutes: Int?,
         priority: Int,
-        reminderTimeMinutes: Int?
+        reminderTimeMinutes: Int?,
+        updatedAt: Long = System.currentTimeMillis()
     ): Int
 
-    @Query("UPDATE tasks SET isCompleted = :completed, completedAt = :completedAt WHERE id = :id")
-    suspend fun setCompleted(id: String, completed: Boolean, completedAt: Long?): Int
+    @Query("UPDATE tasks SET isCompleted = :completed, completedAt = :completedAt, updatedAt = :updatedAt, isSynced = 0 WHERE id = :id")
+    suspend fun setCompleted(
+        id: String,
+        completed: Boolean,
+        completedAt: Long?,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Int
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun deleteTask(id: String)
+
+    @Query("DELETE FROM tasks")
+    suspend fun deleteAllTasks()
 }

@@ -5,6 +5,7 @@ import com.seedly.app.domain.model.AuthUser
 import com.seedly.app.domain.repository.AuthRepository
 import com.seedly.app.domain.usecase.ContinueAsGuestUseCase
 import com.seedly.app.domain.usecase.SignInWithEmailUseCase
+import com.seedly.app.domain.usecase.SignInWithGoogleUseCase
 import com.seedly.app.domain.usecase.SignOutUseCase
 import com.seedly.app.domain.usecase.SignUpWithEmailUseCase
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,12 @@ class AuthUseCasesTest {
 
         override suspend fun signInWithEmail(email: String, password: String): Result<AuthUser> {
             val user = AuthUser(uid = "uid-1", email = email, displayName = "Test", isGuest = false)
+            state.value = AuthState.Authenticated(user)
+            return Result.success(user)
+        }
+
+        override suspend fun signInWithGoogle(idToken: String): Result<AuthUser> {
+            val user = AuthUser(uid = "uid-google", email = "google@seedly.app", displayName = "Google User", isGuest = false)
             state.value = AuthState.Authenticated(user)
             return Result.success(user)
         }
@@ -95,5 +102,19 @@ class AuthUseCasesTest {
 
         signOut()
         assertEquals(AuthState.Unauthenticated, repo.authState.first())
+    }
+
+    @Test
+    fun signInWithGoogleValidatesTokenAndAuthenticates() = runBlocking {
+        val repo = FakeAuthRepository()
+        val signInWithGoogle = SignInWithGoogleUseCase(repo)
+
+        val emptyResult = signInWithGoogle("   ")
+        assertTrue(emptyResult.isFailure)
+        assertEquals(AuthState.Unauthenticated, repo.authState.first())
+
+        val okResult = signInWithGoogle("valid-id-token")
+        assertTrue(okResult.isSuccess)
+        assertTrue(repo.authState.first() is AuthState.Authenticated)
     }
 }

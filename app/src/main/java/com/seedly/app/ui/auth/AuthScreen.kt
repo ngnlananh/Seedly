@@ -1,6 +1,9 @@
 package com.seedly.app.ui.auth
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,10 +33,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import com.seedly.app.R
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -53,11 +62,20 @@ fun AuthScreen(
     onTogglePasswordVisibility: () -> Unit,
     onToggleConfirmPasswordVisibility: () -> Unit,
     onSubmit: () -> Unit,
+    onGoogleSignInStart: () -> Unit,
+    onGoogleSignInOutcome: (GoogleSignInOutcome) -> Unit,
     onContinueAsGuest: () -> Unit,
     onForgotPassword: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val legacyGoogleSignInLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        onGoogleSignInOutcome(GoogleSignInHelper.parseLegacySignInResult(result.data))
+    }
 
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
         Column(
@@ -299,6 +317,49 @@ fun AuthScreen(
             }
 
             Spacer(modifier = Modifier.height(20.dp))
+
+            OutlinedButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    onGoogleSignInStart()
+                    coroutineScope.launch {
+                        val outcome = GoogleSignInHelper.requestGoogleIdToken(context)
+                        if (outcome is GoogleSignInOutcome.FallbackRequired) {
+                            val legacyIntent = GoogleSignInHelper.createLegacySignInIntent(context)
+                            if (legacyIntent != null) {
+                                legacyGoogleSignInLauncher.launch(legacyIntent)
+                            } else {
+                                onGoogleSignInOutcome(
+                                    GoogleSignInOutcome.Failure(
+                                        "Chưa cấu hình Google Sign-In trong google-services.json."
+                                    )
+                                )
+                            }
+                        } else {
+                            onGoogleSignInOutcome(outcome)
+                        }
+                    }
+                },
+                enabled = !uiState.isLoading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_google_logo),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text("Tiếp tục với Google")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedButton(
                 onClick = {

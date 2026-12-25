@@ -3,6 +3,7 @@ package com.seedly.app.data.repository
 import com.seedly.app.data.local.dao.HabitDao
 import com.seedly.app.data.local.dao.HabitLogDao
 import com.seedly.app.data.local.entity.HabitLogEntity
+import com.seedly.app.data.local.entity.SyncEntityType
 import com.seedly.app.data.mapper.toDomain
 import com.seedly.app.data.mapper.toEntity
 import com.seedly.app.domain.model.Habit
@@ -18,7 +19,8 @@ import javax.inject.Singleton
 @Singleton
 class HabitRepositoryImpl @Inject constructor(
     private val habitDao: HabitDao,
-    private val habitLogDao: HabitLogDao
+    private val habitLogDao: HabitLogDao,
+    private val syncQueue: SyncQueueRecorder = NoOpSyncQueueRecorder
 ) : HabitRepository {
 
     override fun observeActiveHabits(): Flow<List<Habit>> {
@@ -68,31 +70,44 @@ class HabitRepositoryImpl @Inject constructor(
     override suspend fun upsertHabit(habit: Habit) {
         val now = System.currentTimeMillis()
         habitDao.upsertHabit(habit.copy(updatedAt = now).toEntity(isSynced = false))
+        syncQueue.recordUpsert(SyncEntityType.HABIT, habit.id, now)
     }
 
     override suspend fun updateHabit(habit: Habit): Boolean {
-        return habitDao.updateHabit(habit.copy(updatedAt = System.currentTimeMillis()).toEntity()) == 1
+        val now = System.currentTimeMillis()
+        val updated = habitDao.updateHabit(habit.copy(updatedAt = now).toEntity(isSynced = false)) == 1
+        if (updated) {
+            syncQueue.recordUpsert(SyncEntityType.HABIT, habit.id, now)
+        }
+        return updated
     }
 
     override suspend fun deleteHabit(habitId: String) {
+        val now = System.currentTimeMillis()
+        val logsToDelete = habitLogDao.getAllLogs().filter { it.habitId == habitId }
         habitDao.deleteHabitById(habitId)
+        logsToDelete.forEach { syncQueue.recordDelete(SyncEntityType.HABIT_LOG, it.id, now) }
+        syncQueue.recordDelete(SyncEntityType.HABIT, habitId, now)
     }
 
     override suspend fun archiveHabit(habitId: String, archived: Boolean) {
+        val now = System.currentTimeMillis()
         habitDao.updateArchivedStatus(
             habitId = habitId,
             archived = archived,
-            updatedAt = System.currentTimeMillis()
+            updatedAt = now
         )
+        syncQueue.recordUpsert(SyncEntityType.HABIT, habitId, now)
     }
 
     override suspend fun toggleHabitCompletion(habitId: String, date: String, note: String) {
         val existing = habitLogDao.getLogByHabitAndDate(habitId, date)
         val now = System.currentTimeMillis()
+        val logId = existing?.id ?: "${habitId}_$date"
         if (existing == null) {
             habitLogDao.upsertLog(
                 HabitLogEntity(
-                    id = "${habitId}_$date",
+                    id = logId,
                     habitId = habitId,
                     date = date,
                     completedCount = 1,
@@ -117,14 +132,21 @@ class HabitRepositoryImpl @Inject constructor(
                 )
             )
         }
+        syncQueue.recordUpsert(SyncEntityType.HABIT_LOG, logId, now)
     }
 
     override suspend fun upsertHabitLog(log: HabitLog) {
         val now = System.currentTimeMillis()
         habitLogDao.upsertLog(log.copy(updatedAt = now).toEntity(isSynced = false))
+        syncQueue.recordUpsert(SyncEntityType.HABIT_LOG, log.id, now)
     }
 
     override suspend fun deleteHabitLog(habitId: String, date: String) {
+        val now = System.currentTimeMillis()
+        val existing = habitLogDao.getLogByHabitAndDate(habitId, date)
         habitLogDao.deleteLogByHabitAndDate(habitId, date)
+        if (existing != null) {
+            syncQueue.recordDelete(SyncEntityType.HABIT_LOG, existing.id, now)
+        }
     }
 }

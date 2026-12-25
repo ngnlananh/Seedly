@@ -29,6 +29,9 @@ interface HabitLogDao {
     @Query("DELETE FROM habit_logs WHERE habitId = :habitId AND date = :date")
     suspend fun deleteLogByHabitAndDate(habitId: String, date: String)
 
+    @Query("DELETE FROM habit_logs")
+    suspend fun deleteAllLogs()
+
     @Query("SELECT * FROM habit_logs WHERE date = :date")
     fun observeLogsByDate(date: String): Flow<List<HabitLogEntity>>
 

@@ -7,6 +7,7 @@ import com.seedly.app.domain.usecase.ContinueAsGuestUseCase
 import com.seedly.app.domain.usecase.ObserveAuthStateUseCase
 import com.seedly.app.domain.usecase.SendPasswordResetEmailUseCase
 import com.seedly.app.domain.usecase.SignInWithEmailUseCase
+import com.seedly.app.domain.usecase.SignInWithGoogleUseCase
 import com.seedly.app.domain.usecase.SignOutUseCase
 import com.seedly.app.domain.usecase.SignUpWithEmailUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,6 +24,7 @@ import javax.inject.Inject
 class AuthViewModel @Inject constructor(
     observeAuthStateUseCase: ObserveAuthStateUseCase,
     private val signInWithEmailUseCase: SignInWithEmailUseCase,
+    private val signInWithGoogleUseCase: SignInWithGoogleUseCase,
     private val signUpWithEmailUseCase: SignUpWithEmailUseCase,
     private val continueAsGuestUseCase: ContinueAsGuestUseCase,
     private val signOutUseCase: SignOutUseCase,
@@ -124,6 +126,52 @@ class AuthViewModel @Inject constructor(
                         )
                     }
                 }
+        }
+    }
+
+    fun onSignInWithGoogleStart() {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
+    }
+
+    fun onGoogleSignInOutcome(outcome: GoogleSignInOutcome) {
+        when (outcome) {
+            GoogleSignInOutcome.Cancelled,
+            GoogleSignInOutcome.FallbackRequired -> {
+                _uiState.update { it.copy(isLoading = false) }
+            }
+            is GoogleSignInOutcome.Failure -> {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = outcome.message
+                    )
+                }
+            }
+            is GoogleSignInOutcome.Success -> {
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
+                    signInWithGoogleUseCase(outcome.idToken)
+                        .onSuccess {
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    password = "",
+                                    confirmPassword = "",
+                                    errorMessage = null
+                                )
+                            }
+                        }
+                        .onFailure { error ->
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    errorMessage = error.message ?: "Đăng nhập Google thất bại."
+                                )
+                            }
+                        }
+                }
+            }
         }
     }
 

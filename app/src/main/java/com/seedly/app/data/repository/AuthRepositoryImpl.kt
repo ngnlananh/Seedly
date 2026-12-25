@@ -43,6 +43,14 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun signInWithGoogle(idToken: String): Result<AuthUser> {
+        return runAuthCatching {
+            val user = firebaseAuthDataSource.signInWithGoogle(idToken)
+            authPreferencesDataSource.setGuestMode(false)
+            user.toDomain()
+        }
+    }
+
     override suspend fun signUpWithEmail(
         email: String,
         password: String,
@@ -102,6 +110,8 @@ class AuthRepositoryImpl @Inject constructor(
                 "ERROR_EMAIL_ALREADY_IN_USE" -> "Email này đã được đăng ký."
                 "ERROR_WEAK_PASSWORD" -> "Mật khẩu quá yếu. Vui lòng dùng ít nhất 6 ký tự."
                 "ERROR_OPERATION_NOT_ALLOWED" -> "Đăng nhập bằng email chưa được bật trên Firebase."
+                "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" ->
+                    "Email này đã được đăng ký bằng phương thức đăng nhập khác."
                 else -> throwable.localizedMessage ?: "Xác thực thất bại (${throwable.errorCode})."
             }
             else -> throwable.localizedMessage ?: "Đã xảy ra lỗi không xác định."

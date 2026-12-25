@@ -5,7 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.seedly.app.R
 import com.seedly.app.data.local.dao.TaskDao
+import com.seedly.app.data.local.entity.SyncEntityType
 import com.seedly.app.data.local.entity.TaskEntity
+import com.seedly.app.data.repository.NoOpSyncQueueRecorder
+import com.seedly.app.data.repository.SyncQueueRecorder
 import com.seedly.app.domain.model.Habit
 import com.seedly.app.domain.repository.HabitRepository
 import com.seedly.app.reminder.ActivityReminderScheduler
@@ -45,7 +48,8 @@ internal class HomeViewModel @Inject constructor(
     private val reminderScheduler: ActivityReminderScheduler,
     private val schedules: HabitScheduleRepository,
     private val savedState: SavedStateHandle,
-    private val completions: CompletionLog? = null
+    private val completions: CompletionLog? = null,
+    private val syncQueue: SyncQueueRecorder = NoOpSyncQueueRecorder
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(HomeState())
     val state = mutableState.asStateFlow()
@@ -125,6 +129,7 @@ internal class HomeViewModel @Inject constructor(
             when (activity) {
                 is HomeActivity.Task -> {
                     tasks.deleteTask(activity.record.id)
+                    syncQueue.recordDelete(SyncEntityType.TASK, activity.record.id)
                     reminderScheduler.cancelTask(activity.record.id)
                 }
                 is HomeActivity.Habit -> {
@@ -149,11 +154,14 @@ internal class HomeViewModel @Inject constructor(
         mutate(R.string.activity_completion_error) {
             when (activity) {
                 is HomeActivity.Task -> {
+                    val now = System.currentTimeMillis()
                     check(tasks.setCompleted(
                         activity.record.id,
                         completed,
-                        if (completed) System.currentTimeMillis() else null
+                        if (completed) now else null,
+                        updatedAt = now
                     ) == 1)
+                    syncQueue.recordUpsert(SyncEntityType.TASK, activity.record.id, now)
                     completions?.mark(activity.key, completed)
                     if (completed) {
                         reminderScheduler.cancelTask(activity.record.id)
@@ -173,17 +181,28 @@ internal class HomeViewModel @Inject constructor(
         val dueDay = input.dueDate.toEpochDay()
         val dueTime = input.dueTime?.toMinutes()
         val reminderTime = input.reminder?.toMinutes()
+        val now = System.currentTimeMillis()
         if (activity == null) {
             val entity = TaskEntity(
-                UUID.randomUUID().toString(), input.title.trim(), dueDay, dueTime,
-                input.priority.value, reminderTime, isCompleted = false, createdAt = System.currentTimeMillis()
+                id = UUID.randomUUID().toString(),
+                title = input.title.trim(),
+                dueDay = dueDay,
+                dueTimeMinutes = dueTime,
+                priority = input.priority.value,
+                reminderTimeMinutes = reminderTime,
+                isCompleted = false,
+                createdAt = now,
+                updatedAt = now,
+                isSynced = false
             )
             tasks.insertTask(entity)
+            syncQueue.recordUpsert(SyncEntityType.TASK, entity.id, now)
             reminderScheduler.scheduleTask(entity)
         } else {
             check(tasks.updateTask(
-                activity.record.id, input.title.trim(), dueDay, dueTime, input.priority.value, reminderTime
+                activity.record.id, input.title.trim(), dueDay, dueTime, input.priority.value, reminderTime, updatedAt = now
             ) == 1)
+            syncQueue.recordUpsert(SyncEntityType.TASK, activity.record.id, now)
             reminderScheduler.scheduleTaskById(activity.record.id)
         }
     }
