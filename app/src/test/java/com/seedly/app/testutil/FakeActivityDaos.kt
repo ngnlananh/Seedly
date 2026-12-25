@@ -49,7 +49,8 @@ internal class FakeTaskDao : TaskDao {
         dueDay: Long,
         dueTimeMinutes: Int?,
         priority: Int,
-        reminderTimeMinutes: Int?
+        reminderTimeMinutes: Int?,
+        updatedAt: Long
     ): Int {
         if (failOnUpdate) error("Simulated updateTask failure")
         var updated = 0
@@ -61,7 +62,9 @@ internal class FakeTaskDao : TaskDao {
                     dueDay = dueDay,
                     dueTimeMinutes = dueTimeMinutes,
                     priority = priority,
-                    reminderTimeMinutes = reminderTimeMinutes
+                    reminderTimeMinutes = reminderTimeMinutes,
+                    updatedAt = updatedAt,
+                    isSynced = false
                 )
             } else {
                 task
@@ -70,13 +73,23 @@ internal class FakeTaskDao : TaskDao {
         return updated
     }
 
-    override suspend fun setCompleted(id: String, completed: Boolean, completedAt: Long?): Int {
+    override suspend fun setCompleted(
+        id: String,
+        completed: Boolean,
+        completedAt: Long?,
+        updatedAt: Long
+    ): Int {
         if (failOnSetCompleted) error("Simulated setCompleted failure")
         var updated = 0
         tasks.value = tasks.value.map { task ->
             if (task.id == id) {
                 updated = 1
-                task.copy(isCompleted = completed, completedAt = completedAt)
+                task.copy(
+                    isCompleted = completed,
+                    completedAt = completedAt,
+                    updatedAt = updatedAt,
+                    isSynced = false
+                )
             } else {
                 task
             }
@@ -87,6 +100,10 @@ internal class FakeTaskDao : TaskDao {
     override suspend fun deleteTask(id: String) {
         if (failOnDelete) error("Simulated deleteTask failure")
         tasks.value = tasks.value.filterNot { it.id == id }
+    }
+
+    override suspend fun deleteAllTasks() {
+        tasks.value = emptyList()
     }
 
     fun currentTasks(): List<TaskEntity> = tasks.value
@@ -128,6 +145,10 @@ internal class FakeHabitDao(
         if (failOnDelete) error("Simulated deleteHabitById failure")
         habits.value = habits.value.filterNot { it.id == habitId }
         logDao?.deleteLogsForHabit(habitId)
+    }
+
+    override suspend fun deleteAllHabits() {
+        habits.value = emptyList()
     }
 
     override suspend fun updateArchivedStatus(habitId: String, archived: Boolean, updatedAt: Long) {
@@ -183,6 +204,10 @@ internal class FakeHabitLogDao : HabitLogDao {
         logs.value = logs.value.filterNot { it.habitId == habitId && it.date == date }
     }
 
+    override suspend fun deleteAllLogs() {
+        logs.value = emptyList()
+    }
+
     fun deleteLogsForHabit(habitId: String) {
         logs.value = logs.value.filterNot { it.habitId == habitId }
     }
@@ -228,6 +253,41 @@ internal class FakeHabitScheduleDao : com.seedly.app.data.local.dao.HabitSchedul
 
     override suspend fun deleteFor(habitId: String) {
         schedules.value = schedules.value.filterNot { it.habitId == habitId }
+    }
+
+    override suspend fun deleteAllSchedules() {
+        schedules.value = emptyList()
+    }
+}
+
+internal class FakeSyncQueueDao : com.seedly.app.data.local.dao.SyncQueueDao {
+    private val ops = MutableStateFlow<List<com.seedly.app.data.local.entity.SyncOperationEntity>>(emptyList())
+
+    override suspend fun getAll(): List<com.seedly.app.data.local.entity.SyncOperationEntity> =
+        ops.value.sortedBy { it.updatedAt }
+
+    override fun observeCount(): Flow<Int> = ops.map { it.size }
+
+    override suspend fun enqueue(operation: com.seedly.app.data.local.entity.SyncOperationEntity) {
+        val filtered = ops.value.filterNot {
+            it.entityType == operation.entityType && it.entityId == operation.entityId
+        }
+        ops.value = filtered + operation
+    }
+
+    override suspend fun deleteAll(operations: List<com.seedly.app.data.local.entity.SyncOperationEntity>) {
+        val keys = operations.map { it.entityType to it.entityId }.toSet()
+        ops.value = ops.value.filterNot { (it.entityType to it.entityId) in keys }
+    }
+
+    override suspend fun deleteIfNotNewer(entityType: String, entityId: String, syncedAt: Long) {
+        ops.value = ops.value.filterNot {
+            it.entityType == entityType && it.entityId == entityId && it.updatedAt <= syncedAt
+        }
+    }
+
+    override suspend fun clear() {
+        ops.value = emptyList()
     }
 }
 

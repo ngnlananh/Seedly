@@ -7,6 +7,8 @@ import com.google.firebase.firestore.SetOptions
 import com.seedly.app.data.local.entity.HabitEntity
 import com.seedly.app.data.local.entity.HabitLogEntity
 import com.seedly.app.data.local.entity.HabitScheduleEntity
+import com.seedly.app.data.local.entity.SyncEntityType
+import com.seedly.app.data.local.entity.SyncOperationEntity
 import com.seedly.app.data.local.entity.TaskEntity
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -64,6 +66,27 @@ class FirestoreSyncDataSource @Inject constructor(
         }
     }
 
+    override suspend fun deleteAll(uid: String, deletes: List<SyncOperationEntity>) {
+        if (deletes.isEmpty()) return
+        val userDoc = firestore.collection(COLLECTION_USERS).document(uid)
+        val refs = deletes.mapNotNull { op ->
+            val collection = when (op.entityType) {
+                SyncEntityType.HABIT -> COLLECTION_HABITS
+                SyncEntityType.HABIT_LOG -> COLLECTION_HABIT_LOGS
+                SyncEntityType.TASK -> COLLECTION_TASKS
+                SyncEntityType.HABIT_SCHEDULE -> COLLECTION_HABIT_SCHEDULES
+                else -> return@mapNotNull null
+            }
+            userDoc.collection(collection).document(op.entityId)
+        }
+
+        refs.chunked(MAX_BATCH_SIZE).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { ref -> batch.delete(ref) }
+            batch.commit().await()
+        }
+    }
+
     private fun HabitEntity.toFirestoreMap(): Map<String, Any?> = mapOf(
         "id" to id,
         "title" to title,
@@ -99,13 +122,15 @@ class FirestoreSyncDataSource @Inject constructor(
         "reminderTimeMinutes" to reminderTimeMinutes,
         "isCompleted" to isCompleted,
         "createdAt" to createdAt,
-        "completedAt" to completedAt
+        "completedAt" to completedAt,
+        "updatedAt" to updatedAt
     )
 
     private fun HabitScheduleEntity.toFirestoreMap(): Map<String, Any?> = mapOf(
         "habitId" to habitId,
         "effectiveFrom" to effectiveFrom,
-        "weekdays" to weekdays
+        "weekdays" to weekdays,
+        "updatedAt" to updatedAt
     )
 
     private fun DocumentSnapshot.toHabitEntity(): HabitEntity? {
@@ -154,6 +179,9 @@ class FirestoreSyncDataSource @Inject constructor(
         val docId = getString("id") ?: id
         val title = getString("title") ?: return null
         val dueDay = getLongValue("dueDay") ?: return null
+        val createdAt = getLongValue("createdAt") ?: 0L
+        val completedAt = getLongValue("completedAt")
+        val updatedAt = getLongValue("updatedAt") ?: completedAt ?: createdAt
 
         return TaskEntity(
             id = docId,
@@ -163,8 +191,10 @@ class FirestoreSyncDataSource @Inject constructor(
             priority = getIntValue("priority") ?: 0,
             reminderTimeMinutes = getIntValue("reminderTimeMinutes"),
             isCompleted = getBoolean("isCompleted") ?: false,
-            createdAt = getLongValue("createdAt") ?: 0L,
-            completedAt = getLongValue("completedAt")
+            createdAt = createdAt,
+            completedAt = completedAt,
+            updatedAt = updatedAt,
+            isSynced = true
         )
     }
 
@@ -176,7 +206,8 @@ class FirestoreSyncDataSource @Inject constructor(
         return HabitScheduleEntity(
             habitId = habitId,
             effectiveFrom = effectiveFrom,
-            weekdays = weekdays
+            weekdays = weekdays,
+            updatedAt = getLongValue("updatedAt") ?: 0L
         )
     }
 

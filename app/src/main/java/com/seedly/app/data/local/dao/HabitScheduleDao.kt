@@ -28,6 +28,9 @@ abstract class HabitScheduleDao {
     @Query("DELETE FROM habit_schedules WHERE habitId = :habitId")
     abstract suspend fun deleteFor(habitId: String)
 
+    @Query("DELETE FROM habit_schedules")
+    abstract suspend fun deleteAllSchedules()
+
     /** Lần đổi lịch đầu tiên thì lưu thêm lịch cũ làm mốc đầu; hai bước chạy cùng một giao dịch. */
     @Transaction
     open suspend fun saveChange(base: HabitScheduleEntity, next: HabitScheduleEntity) {

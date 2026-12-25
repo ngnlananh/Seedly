@@ -3,15 +3,19 @@ package com.seedly.app.data.repository
 import com.seedly.app.data.local.entity.HabitEntity
 import com.seedly.app.data.local.entity.HabitLogEntity
 import com.seedly.app.data.local.entity.HabitScheduleEntity
+import com.seedly.app.data.local.entity.SyncEntityType
+import com.seedly.app.data.local.entity.SyncOperationEntity
 import com.seedly.app.data.local.entity.TaskEntity
 import com.seedly.app.data.remote.SyncPayload
 import com.seedly.app.data.remote.SyncRemoteDataSource
 import com.seedly.app.testutil.FakeHabitDao
 import com.seedly.app.testutil.FakeHabitLogDao
 import com.seedly.app.testutil.FakeHabitScheduleDao
+import com.seedly.app.testutil.FakeSyncQueueDao
 import com.seedly.app.testutil.FakeTaskDao
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,6 +25,7 @@ class FirestoreSyncRepositoryTest {
         private val store = mutableMapOf<String, SyncPayload>()
         var fetchCalls = 0
         var pushCalls = 0
+        var deleteCalls = 0
 
         fun seed(uid: String, payload: SyncPayload) {
             store[uid] = payload
@@ -51,6 +56,30 @@ class FirestoreSyncRepositoryTest {
                 schedules = mergedSchedules
             )
         }
+
+        override suspend fun deleteAll(uid: String, deletes: List<SyncOperationEntity>) {
+            deleteCalls++
+            val current = store[uid] ?: return
+            val habitDeletes = deletes.filter { it.entityType == SyncEntityType.HABIT }.map { it.entityId }.toSet()
+            val logDeletes = deletes.filter { it.entityType == SyncEntityType.HABIT_LOG }.map { it.entityId }.toSet()
+            val taskDeletes = deletes.filter { it.entityType == SyncEntityType.TASK }.map { it.entityId }.toSet()
+            val scheduleDeletes = deletes.filter { it.entityType == SyncEntityType.HABIT_SCHEDULE }.map { it.entityId }.toSet()
+
+            store[uid] = SyncPayload(
+                habits = current.habits.filterNot { it.id in habitDeletes },
+                habitLogs = current.habitLogs.filterNot { it.id in logDeletes },
+                tasks = current.tasks.filterNot { it.id in taskDeletes },
+                schedules = current.schedules.filterNot { "${it.habitId}_${it.effectiveFrom}" in scheduleDeletes }
+            )
+        }
+    }
+
+    private class FakeAccountOwnerStore(initialUid: String? = null) : AccountOwnerStore {
+        var uid: String? = initialUid
+        override suspend fun getLastAccountUid(): String? = uid
+        override suspend fun setLastAccountUid(uid: String?) {
+            this.uid = uid
+        }
     }
 
     private data class Device(
@@ -58,16 +87,27 @@ class FirestoreSyncRepositoryTest {
         val logDao: FakeHabitLogDao,
         val taskDao: FakeTaskDao,
         val scheduleDao: FakeHabitScheduleDao,
+        val syncQueueDao: FakeSyncQueueDao,
+        val syncRecorder: RoomSyncQueueRecorder,
+        val ownerStore: FakeAccountOwnerStore,
         val syncRepo: FirestoreSyncRepository
     )
 
-    private fun createDevice(remote: SyncRemoteDataSource): Device {
+    private fun createDevice(
+        remote: SyncRemoteDataSource,
+        initialOwnerUid: String? = null
+    ): Device {
         val logDao = FakeHabitLogDao()
         val habitDao = FakeHabitDao(logDao)
         val taskDao = FakeTaskDao()
         val scheduleDao = FakeHabitScheduleDao()
-        val syncRepo = FirestoreSyncRepository(habitDao, logDao, taskDao, scheduleDao, remote)
-        return Device(habitDao, logDao, taskDao, scheduleDao, syncRepo)
+        val syncQueueDao = FakeSyncQueueDao()
+        val syncRecorder = RoomSyncQueueRecorder(syncQueueDao)
+        val ownerStore = FakeAccountOwnerStore(initialOwnerUid)
+        val syncRepo = FirestoreSyncRepository(
+            habitDao, logDao, taskDao, scheduleDao, syncQueueDao, remote, ownerStore
+        )
+        return Device(habitDao, logDao, taskDao, scheduleDao, syncQueueDao, syncRecorder, ownerStore, syncRepo)
     }
 
     @Test
@@ -103,12 +143,14 @@ class FirestoreSyncRepositoryTest {
             priority = 1,
             reminderTimeMinutes = 510,
             isCompleted = false,
-            createdAt = 1_200L
+            createdAt = 1_200L,
+            updatedAt = 1_200L
         )
         val schedule = HabitScheduleEntity(
             habitId = "h-1",
             effectiveFrom = 20_000L,
-            weekdays = "1,2,3,4,5"
+            weekdays = "1,2,3,4,5",
+            updatedAt = 1_400L
         )
 
         device1.habitDao.upsertHabit(habit)
@@ -116,7 +158,6 @@ class FirestoreSyncRepositoryTest {
         device1.taskDao.insertTask(task)
         device1.scheduleDao.upsert(schedule)
 
-        // Device 1 logs in -> pushes local Room data to Firestore
         device1.syncRepo.syncIfNeeded("user-123")
 
         val stored = remote.getStored("user-123")
@@ -127,7 +168,6 @@ class FirestoreSyncRepositoryTest {
         assertTrue(device1.habitDao.getAllHabits().single().isSynced)
         assertTrue(device1.logDao.getAllLogs().single().isSynced)
 
-        // Device 2 opens app while authenticated -> pulls Firestore data into Room
         device2.syncRepo.syncIfNeeded("user-123")
 
         assertEquals("Drink Water", device2.habitDao.getAllHabits().single().title)
@@ -136,6 +176,90 @@ class FirestoreSyncRepositoryTest {
         assertTrue(device2.logDao.getAllLogs().single().isSynced)
         assertEquals("Buy groceries", device2.taskDao.getAllTasks().single().title)
         assertEquals("1,2,3,4,5", device2.scheduleDao.getAllSchedules().single().weekdays)
+    }
+
+    @Test
+    fun guestDataMergesWithExistingAccountOnLogin() = runBlocking {
+        val remote = FakeSyncRemoteDataSource()
+        remote.seed(
+            "user-123",
+            SyncPayload(
+                habits = listOf(HabitEntity(id = "h-cloud", title = "Cloud Habit", updatedAt = 1_000L, isSynced = true)),
+                tasks = listOf(TaskEntity(id = "t-cloud", title = "Cloud Task", dueDay = 20_000L, dueTimeMinutes = null, priority = 0, reminderTimeMinutes = null, isCompleted = false, createdAt = 1_000L, updatedAt = 1_000L, isSynced = true))
+            )
+        )
+
+        val device = createDevice(remote, initialOwnerUid = null) // Guest mode
+        device.habitDao.upsertHabit(HabitEntity(id = "h-guest", title = "Guest Habit", updatedAt = 2_000L, isSynced = false))
+        device.taskDao.insertTask(TaskEntity(id = "t-guest", title = "Guest Task", dueDay = 20_000L, dueTimeMinutes = null, priority = 1, reminderTimeMinutes = null, isCompleted = false, createdAt = 2_000L, updatedAt = 2_000L, isSynced = false))
+
+        device.syncRepo.syncIfNeeded("user-123")
+
+        val localHabits = device.habitDao.getAllHabits().associateBy { it.id }
+        val localTasks = device.taskDao.getAllTasks().associateBy { it.id }
+        assertEquals(2, localHabits.size)
+        assertEquals(2, localTasks.size)
+        assertEquals("Guest Habit", localHabits["h-guest"]?.title)
+        assertEquals("Cloud Habit", localHabits["h-cloud"]?.title)
+
+        val cloud = remote.getStored("user-123")
+        assertEquals(2, cloud.habits.size)
+        assertEquals(2, cloud.tasks.size)
+        assertEquals("user-123", device.ownerStore.uid)
+    }
+
+    @Test
+    fun offlineDeletesAndEditsFollowLastWriteWinsWhenOnline() = runBlocking {
+        val remote = FakeSyncRemoteDataSource()
+        val device = createDevice(remote, initialOwnerUid = "user-123")
+
+        // Remote has 2 tasks: t-deleted-wins (updatedAt=1000) and t-remote-wins (updatedAt=5000)
+        remote.seed(
+            "user-123",
+            SyncPayload(
+                tasks = listOf(
+                    TaskEntity(id = "t-deleted-wins", title = "Old Remote", dueDay = 20_000L, dueTimeMinutes = null, priority = 0, reminderTimeMinutes = null, isCompleted = false, createdAt = 1_000L, updatedAt = 1_000L, isSynced = true),
+                    TaskEntity(id = "t-remote-wins", title = "Newer Remote Edit", dueDay = 20_000L, dueTimeMinutes = null, priority = 1, reminderTimeMinutes = null, isCompleted = true, createdAt = 1_000L, completedAt = 5_000L, updatedAt = 5_000L, isSynced = true)
+                )
+            )
+        )
+
+        // Device deleted both offline at timestamp 3000
+        device.syncRecorder.recordDelete(SyncEntityType.TASK, "t-deleted-wins", deletedAt = 3_000L)
+        device.syncRecorder.recordDelete(SyncEntityType.TASK, "t-remote-wins", deletedAt = 3_000L)
+
+        device.syncRepo.syncNow("user-123")
+
+        val localTasks = device.taskDao.getAllTasks().associateBy { it.id }
+        val cloudTasks = remote.getStored("user-123").tasks.associateBy { it.id }
+
+        // t-deleted-wins was deleted after remote's updatedAt -> deleted on cloud & not pulled
+        assertNull(localTasks["t-deleted-wins"])
+        assertNull(cloudTasks["t-deleted-wins"])
+
+        // t-remote-wins was edited on remote AFTER local delete -> Last-Write-Wins restores it locally
+        assertEquals("Newer Remote Edit", localTasks["t-remote-wins"]?.title)
+        assertEquals("Newer Remote Edit", cloudTasks["t-remote-wins"]?.title)
+        assertTrue(device.syncQueueDao.getAll().isEmpty())
+    }
+
+    @Test
+    fun switchingAccountsClearsPreviousUsersLocalData() = runBlocking {
+        val remote = FakeSyncRemoteDataSource()
+        remote.seed(
+            "user-B",
+            SyncPayload(habits = listOf(HabitEntity(id = "h-B", title = "User B Habit", updatedAt = 1_000L, isSynced = true)))
+        )
+
+        val device = createDevice(remote, initialOwnerUid = "user-A")
+        device.habitDao.upsertHabit(HabitEntity(id = "h-A", title = "User A Habit", updatedAt = 5_000L, isSynced = true))
+
+        device.syncRepo.syncIfNeeded("user-B")
+
+        val localHabits = device.habitDao.getAllHabits()
+        assertEquals(1, localHabits.size)
+        assertEquals("User B Habit", localHabits.single().title)
+        assertNull(remote.getStored("user-B").habits.firstOrNull { it.id == "h-A" })
     }
 
     @Test

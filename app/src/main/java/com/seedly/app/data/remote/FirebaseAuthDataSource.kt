@@ -2,6 +2,7 @@ package com.seedly.app.data.remote
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,12 @@ class FirebaseAuthDataSource @Inject constructor(
     suspend fun signInWithEmail(email: String, password: String): FirebaseUser {
         val result = firebaseAuth.signInWithEmailAndPassword(email, password).await()
         return result.user ?: error("Không thể lấy thông tin tài khoản sau khi đăng nhập.")
+    }
+
+    suspend fun signInWithGoogle(idToken: String): FirebaseUser {
+        val credential = GoogleAuthProvider.getCredential(idToken, null)
+        val result = firebaseAuth.signInWithCredential(credential).await()
+        return result.user ?: error("Không thể lấy thông tin tài khoản Google.")
     }
 
     suspend fun signUpWithEmail(
