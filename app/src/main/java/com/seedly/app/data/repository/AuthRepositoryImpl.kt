@@ -1,5 +1,6 @@
 package com.seedly.app.data.repository
 
+import kotlinx.coroutines.withTimeoutOrNull
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuthException
@@ -18,7 +19,8 @@ import javax.inject.Singleton
 @Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val firebaseAuthDataSource: FirebaseAuthDataSource,
-    private val authPreferencesDataSource: AuthPreferencesDataSource
+    private val authPreferencesDataSource: AuthPreferencesDataSource,
+    private val syncRepository: FirestoreSyncRepository
 ) : AuthRepository {
 
     override val authState: Flow<AuthState> = combine(
@@ -74,6 +76,15 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun signOut(): Result<Unit> {
         return runAuthCatching {
+            firebaseAuthDataSource.currentUser?.uid?.let { uid ->
+                // Mất mạng hoặc sync lỗi
+                try {
+                    withTimeoutOrNull(10_000) { syncRepository.syncAndClear(uid) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
             firebaseAuthDataSource.signOut()
             authPreferencesDataSource.setGuestMode(false)
         }
