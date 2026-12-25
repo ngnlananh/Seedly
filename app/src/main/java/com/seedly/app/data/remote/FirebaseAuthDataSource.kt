@@ -1,5 +1,10 @@
 package com.seedly.app.data.remote
 
+import android.content.Context
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import com.google.firebase.auth.GoogleAuthProvider
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.UserProfileChangeRequest
@@ -12,7 +17,8 @@ import javax.inject.Singleton
 
 @Singleton
 class FirebaseAuthDataSource @Inject constructor(
-    private val firebaseAuth: FirebaseAuth
+    private val firebaseAuth: FirebaseAuth,
+    @ApplicationContext private val context: Context
 ) {
     val authStateFlow: Flow<FirebaseUser?> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -31,6 +37,12 @@ class FirebaseAuthDataSource @Inject constructor(
     suspend fun signInWithEmail(email: String, password: String): FirebaseUser {
         val result = firebaseAuth.signInWithEmailAndPassword(email, password).await()
         return result.user ?: error("Không thể lấy thông tin tài khoản sau khi đăng nhập.")
+    }
+
+    suspend fun signInWithGoogle(idToken: String): FirebaseUser {
+        val credential = GoogleAuthProvider.getCredential(idToken, null)
+        val result = firebaseAuth.signInWithCredential(credential).await()
+        return result.user ?: error("Xác thực Google thất bại.")
     }
 
     suspend fun signUpWithEmail(
@@ -55,7 +67,11 @@ class FirebaseAuthDataSource @Inject constructor(
         firebaseAuth.sendPasswordResetEmail(email).await()
     }
 
-    fun signOut() {
+    suspend fun signOut() {
         firebaseAuth.signOut()
+        // Xóa trạng thái để lần sau người dùng được chọn lại tài khoản Google
+        runCatching {
+            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+        }
     }
 }

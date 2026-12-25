@@ -1,5 +1,13 @@
 package com.seedly.app.ui.auth
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.res.painterResource
+import com.seedly.app.R
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,8 +63,12 @@ fun AuthScreen(
     onSubmit: () -> Unit,
     onContinueAsGuest: () -> Unit,
     onForgotPassword: () -> Unit,
+    onGoogleToken: (String) -> Unit,
+    onGoogleError: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val activity = LocalActivity.current
+    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
@@ -299,6 +311,36 @@ fun AuthScreen(
             }
 
             Spacer(modifier = Modifier.height(20.dp))
+
+            OutlinedButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    val host = activity ?: return@OutlinedButton
+                    scope.launch {
+                        try {
+                            requestGoogleIdToken(host)?.let(onGoogleToken)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            onGoogleError("Đăng nhập Google thất bại: ${e.message}")
+                        }
+                    }
+                },
+                enabled = !uiState.isLoading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_google),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text("Tiếp tục với Google")
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedButton(
                 onClick = {

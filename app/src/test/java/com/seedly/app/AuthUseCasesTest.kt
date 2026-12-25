@@ -23,6 +23,9 @@ class AuthUseCasesTest {
         override val currentUser: AuthUser?
             get() = (state.value as? AuthState.Authenticated)?.user
 
+        override suspend fun signInWithGoogle(idToken: String): Result<AuthUser> =
+            Result.failure(UnsupportedOperationException())
+
         override suspend fun signInWithEmail(email: String, password: String): Result<AuthUser> {
             val user = AuthUser(uid = "uid-1", email = email, displayName = "Test", isGuest = false)
             state.value = AuthState.Authenticated(user)

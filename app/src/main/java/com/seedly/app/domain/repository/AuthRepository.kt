@@ -9,6 +9,7 @@ interface AuthRepository {
     val currentUser: AuthUser?
 
     suspend fun signInWithEmail(email: String, password: String): Result<AuthUser>
+    suspend fun signInWithGoogle(idToken: String): Result<AuthUser>
     suspend fun signUpWithEmail(
         email: String,
         password: String,

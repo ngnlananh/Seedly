@@ -1,5 +1,6 @@
 package com.seedly.app.ui.auth
 
+import com.seedly.app.domain.repository.AuthRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.seedly.app.domain.model.AuthState
@@ -26,7 +27,8 @@ class AuthViewModel @Inject constructor(
     private val signUpWithEmailUseCase: SignUpWithEmailUseCase,
     private val continueAsGuestUseCase: ContinueAsGuestUseCase,
     private val signOutUseCase: SignOutUseCase,
-    private val sendPasswordResetEmailUseCase: SendPasswordResetEmailUseCase
+    private val sendPasswordResetEmailUseCase: SendPasswordResetEmailUseCase,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     val authState: StateFlow<AuthState> = observeAuthStateUseCase()
@@ -125,6 +127,26 @@ class AuthViewModel @Inject constructor(
                     }
                 }
         }
+    }
+
+    fun onGoogleToken(idToken: String) {
+        if (_uiState.value.isLoading) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
+            authRepository.signInWithGoogle(idToken)
+                .onSuccess {
+                    _shouldRequestNotificationPermission.value = true
+                    _uiState.update { it.copy(isLoading = false, password = "", confirmPassword = "") }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = error.message) }
+                }
+        }
+    }
+
+    fun onGoogleError(message: String) {
+        _uiState.update { it.copy(errorMessage = message, infoMessage = null) }
     }
 
     fun onContinueAsGuest() {

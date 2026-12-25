@@ -43,6 +43,14 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun signInWithGoogle(idToken: String): Result<AuthUser> {
+        return runAuthCatching {
+            val user = firebaseAuthDataSource.signInWithGoogle(idToken)
+            authPreferencesDataSource.setGuestMode(false)
+            user.toDomain()
+        }
+    }
+
     override suspend fun signUpWithEmail(
         email: String,
         password: String,
