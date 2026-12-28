@@ -61,14 +61,17 @@ class XpAwarder(
         }
     }
 
-    /** Gọi sau khi công việc được tick xong vào ngày [today]. */
-    suspend fun onTaskCompleted(taskId: String, today: LocalDate) = safely {
+    /** Gọi sau khi công việc được tick xong vào ngày [today]. Chỉ tick công việc của hôm nay ([date] == [today]) mới nhận XP. */
+    suspend fun onTaskCompleted(taskId: String, date: LocalDate, today: LocalDate = LocalDate.now()) = safely {
+        if (date != today) return@safely
         lock.withLock {
             val amount = XpRules.taskXp(ledger.sumFor(XpSource.TASK, today))
             // Ghi cả khi hết hạn mức (0 XP) để tick lại vào hôm khác cũng không nhận thêm
             award("task:$taskId", XpSource.TASK, taskId, amount, today)
         }
     }
+
+    suspend fun onTaskCompleted(taskId: String, today: LocalDate) = onTaskCompleted(taskId, today, today)
 
     private suspend fun award(id: String, source: XpSource, activityId: String, amount: Int, date: LocalDate) {
         ledger.insertIfAbsent(XpTransaction(id, source, activityId, amount, date, nowMillis()))

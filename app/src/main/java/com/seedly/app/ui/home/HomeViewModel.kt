@@ -165,7 +165,10 @@ internal class HomeViewModel @Inject constructor(
                     ) == 1)
                     syncQueue.recordUpsert(SyncEntityType.TASK, activity.record.id, now)
                     completions?.mark(activity.key, completed)
-                    if (completed) xp?.onTaskCompleted(activity.record.id, today)
+                    val taskDue = LocalDate.ofEpochDay(activity.record.dueDay)
+                    if (completed && date == today && taskDue == today) {
+                        xp?.onTaskCompleted(activity.record.id, date, today)
+                    }
                     if (completed) {
                         reminderScheduler.cancelTask(activity.record.id)
                     } else {

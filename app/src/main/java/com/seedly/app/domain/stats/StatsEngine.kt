@@ -42,14 +42,13 @@ data class StatsBar(val from: LocalDate, val to: LocalDate, val index: Int)
 
 fun percentOf(done: Int, due: Int): Int = if (due <= 0) 0 else (done * 100f / due).roundToInt()
 
-/** Không có việc hoặc chưa xong việc nào là 0; sau đó chia theo tỷ lệ hoàn thành: <=25%, <=50%, <=75%, trên 75%. */
+/** Không xong việc nào là 0; 1 việc là mức 1 (nhạt nhất), 2 việc là mức 2, 3 việc là mức 3, từ 4 việc trở lên là mức 4 (đậm nhất). */
 fun heatmapLevel(due: Int, done: Int): Int {
-    if (due <= 0 || done <= 0) return 0
-    val ratio = done.toFloat() / due
-    return when {
-        ratio <= 0.25f -> 1
-        ratio <= 0.5f -> 2
-        ratio <= 0.75f -> 3
+    if (done <= 0) return 0
+    return when (done) {
+        1 -> 1
+        2 -> 2
+        3 -> 3
         else -> 4
     }
 }
