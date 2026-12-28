@@ -11,11 +11,13 @@ import com.seedly.app.data.local.dao.HabitLogDao
 import com.seedly.app.data.local.dao.HabitScheduleDao
 import com.seedly.app.data.local.dao.SyncQueueDao
 import com.seedly.app.data.local.dao.TaskDao
+import com.seedly.app.data.local.dao.XpTransactionDao
 import com.seedly.app.data.local.entity.HabitEntity
 import com.seedly.app.data.local.entity.HabitLogEntity
 import com.seedly.app.data.local.entity.HabitScheduleEntity
 import com.seedly.app.data.local.entity.SyncOperationEntity
 import com.seedly.app.data.local.entity.TaskEntity
+import com.seedly.app.data.local.entity.XpTransactionEntity
 
 @Database(
     entities = [
@@ -23,9 +25,10 @@ import com.seedly.app.data.local.entity.TaskEntity
         HabitLogEntity::class,
         TaskEntity::class,
         HabitScheduleEntity::class,
-        SyncOperationEntity::class
+        SyncOperationEntity::class,
+        XpTransactionEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
@@ -35,6 +38,7 @@ abstract class SeedlyDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun habitScheduleDao(): HabitScheduleDao
     abstract fun syncQueueDao(): SyncQueueDao
+    abstract fun xpTransactionDao(): XpTransactionDao
 
     companion object {
         const val DATABASE_NAME = "seedly.db"
@@ -94,6 +98,23 @@ abstract class SeedlyDatabase : RoomDatabase() {
                         PRIMARY KEY(entityType, entityId)
                     )
                     """.trimIndent()
+                )
+            }
+        }
+
+        /** Thêm bảng giao dịch XP. Dữ liệu cũ giữ nguyên. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS xp_transactions (" +
+                        "id TEXT NOT NULL, " +
+                        "source TEXT NOT NULL, " +
+                        "activityId TEXT NOT NULL, " +
+                        "amount INTEGER NOT NULL, " +
+                        "date TEXT NOT NULL, " +
+                        "createdAt INTEGER NOT NULL, " +
+                        "status TEXT NOT NULL, " +
+                        "PRIMARY KEY(id))"
                 )
             }
         }

@@ -54,6 +54,7 @@ import com.seedly.app.ui.home.HomeScreen
 import com.seedly.app.ui.home.HomeViewModel
 import com.seedly.app.settings.SettingsScreen
 import com.seedly.app.ui.list.ActivityListScreen
+import com.seedly.app.ui.stats.StatsScreen
 
 private enum class Tab(val route: String, val label: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
     HOME("home", R.string.settings_nav_home, Icons.Outlined.Home, Icons.Filled.Home),
@@ -128,7 +129,7 @@ fun MainScreen(
         ) {
             composable(Tab.HOME.route) { HomeScreen(homeViewModel, activityEditor, settings.zone) }
             composable(Tab.LIST.route) { ActivityListScreen(homeViewModel, settings.zone) }
-            composable(Tab.STATS.route) { Placeholder(R.string.settings_nav_stats) }
+            composable(Tab.STATS.route) { StatsScreen(settings.zone, settings.firstDay) }
             composable(Tab.SETTINGS.route) { SettingsScreen(settings, onChange, authState, onSignOut) }
         }
     }

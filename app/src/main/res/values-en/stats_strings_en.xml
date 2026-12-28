@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">Progress stats</string>
+    <string name="stats_tree_title">Your tree</string>
+    <string name="stats_tree_level">Level %1$d · %2$s</string>
+    <string name="stats_stage_seed">Seed</string>
+    <string name="stats_stage_sprout">Sprout</string>
+    <string name="stats_stage_young">Young tree</string>
+    <string name="stats_stage_mature">Mature tree</string>
+    <string name="stats_tree_points">%1$d/%2$d points to level up</string>
+    <string name="stats_tree_remaining">%1$d more points to level up!</string>
+    <string name="stats_tree_max">Your tree is fully grown! %1$d points in total</string>
+    <string name="stats_tree_description">Tree at level %1$d: %2$s</string>
+    <string name="stats_tab_week">Week</string>
+    <string name="stats_tab_month">Month</string>
+    <string name="stats_tab_year">Year</string>
+    <string name="stats_card_streak">Current streak</string>
+    <string name="stats_card_done">Completed</string>
+    <string name="stats_card_rate">Rate</string>
+    <string name="stats_days_count">%1$d days</string>
+    <string name="stats_heatmap_title">Activity history</string>
+    <string name="stats_heatmap_hint">Tap a day to see details</string>
+    <string name="stats_legend_less">Less</string>
+    <string name="stats_legend_more">More</string>
+    <string name="stats_month_short">M%1$d</string>
+    <string name="stats_week_n">Wk %1$d</string>
+    <string name="stats_chart_week">Completed this week</string>
+    <string name="stats_chart_month">Completed this month</string>
+    <string name="stats_chart_year">Completed this year</string>
+    <string name="stats_featured_title">Top habits</string>
+    <string name="stats_featured_empty">No habits were due in this period.</string>
+    <string name="stats_day_title">%1$s</string>
+    <string name="stats_day_empty">No activities on this day.</string>
+    <string name="stats_cell_description">%1$s: %2$d of %3$d completed</string>
+    <string name="stats_item_done">Completed</string>
+    <string name="stats_item_pending">Not completed</string>
+</resources>

@@ -7,6 +7,7 @@ import com.seedly.app.data.local.dao.HabitDao
 import com.seedly.app.data.local.dao.HabitLogDao
 import com.seedly.app.data.local.dao.HabitScheduleDao
 import com.seedly.app.data.local.dao.SyncQueueDao
+import com.seedly.app.data.local.dao.XpTransactionDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -31,7 +32,8 @@ object DatabaseModule {
             SeedlyDatabase.MIGRATION_1_2,
             SeedlyDatabase.MIGRATION_2_3,
             SeedlyDatabase.MIGRATION_3_4,
-            SeedlyDatabase.MIGRATION_4_5
+            SeedlyDatabase.MIGRATION_4_5,
+            SeedlyDatabase.MIGRATION_5_6
         ).build()
     }
 
@@ -55,4 +57,7 @@ object DatabaseModule {
 
     @Provides
     fun provideSyncQueueDao(database: SeedlyDatabase): SyncQueueDao = database.syncQueueDao()
+
+    @Provides
+    fun provideXpTransactionDao(database: SeedlyDatabase) = database.xpTransactionDao()
 }

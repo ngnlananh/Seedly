@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import com.seedly.app.data.repository.HabitScheduleRepository
+import com.seedly.app.data.xp.XpAwarder
 import java.time.Instant
 import java.time.ZoneId
 
@@ -49,7 +50,8 @@ internal class HomeViewModel @Inject constructor(
     private val schedules: HabitScheduleRepository,
     private val savedState: SavedStateHandle,
     private val completions: CompletionLog? = null,
-    private val syncQueue: SyncQueueRecorder = NoOpSyncQueueRecorder
+    private val syncQueue: SyncQueueRecorder = NoOpSyncQueueRecorder,
+    private val xp: XpAwarder? = null
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(HomeState())
     val state = mutableState.asStateFlow()
@@ -163,6 +165,7 @@ internal class HomeViewModel @Inject constructor(
                     ) == 1)
                     syncQueue.recordUpsert(SyncEntityType.TASK, activity.record.id, now)
                     completions?.mark(activity.key, completed)
+                    if (completed) xp?.onTaskCompleted(activity.record.id, today)
                     if (completed) {
                         reminderScheduler.cancelTask(activity.record.id)
                     } else {
@@ -171,6 +174,7 @@ internal class HomeViewModel @Inject constructor(
                 }
                 is HomeActivity.Habit -> {
                     habits.toggleHabitCompletion(activity.record.habit.id, date.toString())
+                    if (completed) xp?.onHabitCompleted(activity.record.habit.id, date, today)
                     reminderScheduler.scheduleHabitById(activity.record.habit.id)
                 }
             }
