@@ -63,6 +63,14 @@ class FirestoreSyncRepository @Inject constructor(
 
     suspend fun forceSync(uid: String) = syncNow(uid)
 
+    suspend fun syncAndClear(uid: String) {
+        syncMutex.withLock {
+            performSync(uid)
+            clearLocalData()
+            accountOwnerStore.setLastAccountUid(null)
+        }
+    }
+
     fun resetSession() {
         syncedUid = null
     }
@@ -73,6 +81,7 @@ class FirestoreSyncRepository @Inject constructor(
             // Switched to a different account on this device: clear previous account's local cache.
             // If lastUid == null, local data belongs to Guest and will be merged into this account.
             clearLocalData()
+            accountOwnerStore.setLastAccountUid(uid)
         }
 
         val pendingOps = syncQueueDao.getAll()

@@ -14,14 +14,6 @@
       },
       "oauth_client": [
         {
-          "client_id": "868379126336-0848cckt5e0l8589qbp0ijhso6movfsi.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.seedly.app",
-            "certificate_hash": "dbfa3a033adf51beeaeff7a687320ac7ff09485f"
-          }
-        },
-        {
           "client_id": "868379126336-k6rgtvkkqm5vht6td9ekpunluifqudlu.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
