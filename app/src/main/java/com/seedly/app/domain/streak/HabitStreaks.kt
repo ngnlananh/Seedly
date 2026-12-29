@@ -52,3 +52,41 @@ fun streakFor(
     }
     return StreakCalculator.calculate(versions, completions, now, start)
 }
+
+/** Kiểm tra [habit] có đến hạn vào ngày [date] không (dựa trên các phiên bản lịch). */
+fun isHabitDueOn(
+    habit: Habit,
+    schedule: List<ScheduleVersion>,
+    zone: ZoneId,
+    date: LocalDate
+): Boolean {
+    val start = habit.startDay?.let(LocalDate::ofEpochDay)
+        ?: Instant.ofEpochMilli(habit.createdAt).atZone(zone).toLocalDate()
+    if (date.isBefore(start)) return false
+    val validFrequencyDays = habit.frequencyDays.validDays().map { it.toDayOfWeek() }.toSet()
+    val versions = schedule.ifEmpty {
+        listOf(ScheduleVersion(start, validFrequencyDays))
+    }.sortedBy { it.from }
+    var index = 0
+    while (index + 1 < versions.size && !versions[index + 1].from.isAfter(date)) index++
+    return date.dayOfWeek in versions[index].weekdays
+}
+
+/** Kiểm tra [habit] có đến hạn vào ngày [date] không (dựa trên các phiên bản lịch). */
+fun isHabitDueOn(
+    habit: com.seedly.app.data.local.entity.HabitEntity,
+    schedule: List<ScheduleVersion>,
+    zone: ZoneId,
+    date: LocalDate
+): Boolean {
+    val start = habit.startDay?.let(LocalDate::ofEpochDay)
+        ?: Instant.ofEpochMilli(habit.createdAt).atZone(zone).toLocalDate()
+    if (date.isBefore(start)) return false
+    val validFrequencyDays = habit.frequencyDays.validDays().map { it.toDayOfWeek() }.toSet()
+    val versions = schedule.ifEmpty {
+        listOf(ScheduleVersion(start, validFrequencyDays))
+    }.sortedBy { it.from }
+    var index = 0
+    while (index + 1 < versions.size && !versions[index + 1].from.isAfter(date)) index++
+    return date.dayOfWeek in versions[index].weekdays
+}
