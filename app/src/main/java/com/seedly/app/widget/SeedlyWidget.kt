@@ -55,20 +55,24 @@ import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import com.seedly.app.MainActivity
 import com.seedly.app.R
+import com.seedly.app.data.local.entity.SyncEntityType
+import com.seedly.app.domain.stats.weekStart
 import com.seedly.app.reminder.ReminderNotificationManager
 import com.seedly.app.domain.widget.DotState
 import com.seedly.app.domain.widget.WidgetItem
 import com.seedly.app.domain.widget.WidgetState
 import com.seedly.app.domain.widget.buildWidgetState
 import dagger.hilt.android.EntryPointAccessors
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.first
 
+internal const val ACTION_OPEN_HOME = "com.seedly.app.action.OPEN_HOME"
+
 private val SELECTED_DATE_KEY = stringPreferencesKey("selected_date")
 private val PARAM_DATE = ActionParameters.Key<String>("date")
 private val PARAM_KEY = ActionParameters.Key<String>("key")
-private val PARAM_COMPLETED = ActionParameters.Key<Boolean>("completed")
 
 private val heatDrawables = listOf(
     R.drawable.widget_heat_0,
@@ -88,23 +92,45 @@ class SeedlyWidget : GlanceAppWidget() {
         val initial = source.first()
         provideContent {
             val data by remember { source }.collectAsState(initial)
+            val now = LocalDateTime.now(data.zone)
             // Đọc state để vẽ lại khi đổi ngày chọn hoặc khi refreshWidgets() được gọi
-            val selected = currentState<Preferences>()[SELECTED_DATE_KEY]
-                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val selected = resolveSelectedDate(
+                stored = currentState<Preferences>()[SELECTED_DATE_KEY],
+                today = now.toLocalDate(),
+                firstDay = data.firstDay
+            )
             val state = buildWidgetState(
-                data.habits, data.tasks, LocalDateTime.now(data.zone), data.firstDay, selected
+                data.habits, data.tasks, now, data.firstDay, selected
             )
             WidgetContent(state, data.strings)
         }
     }
 }
 
-/** Mở app và chuyển thẳng về tab Home, kể cả khi app đang ở tab khác. */
-internal fun openHome(context: Context): Action = actionStartActivity(
+internal fun resolveSelectedDate(
+    stored: String?,
+    today: LocalDate,
+    firstDay: DayOfWeek
+): LocalDate? {
+    val parsed = stored?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+    val start = weekStart(today, firstDay)
+    val end = start.plusDays(6)
+    return parsed.takeIf { !it.isBefore(start) && !it.isAfter(end) }
+}
+
+/** Tạo Intent mở MainActivity và điều hướng thẳng về tab Home. */
+internal fun openHomeIntent(context: Context): Intent =
     Intent(context, MainActivity::class.java)
+        .setAction(ACTION_OPEN_HOME)
         .putExtra(ReminderNotificationManager.EXTRA_OPEN_HOME, true)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-)
+        .addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+        )
+
+/** Mở app và chuyển thẳng về tab Home, kể cả khi app đang ở tab khác. */
+internal fun openHome(context: Context): Action = actionStartActivity(openHomeIntent(context))
 
 class SelectWidgetDateAction : ActionCallback {
     override suspend fun onAction(
@@ -113,9 +139,19 @@ class SelectWidgetDateAction : ActionCallback {
         parameters: ActionParameters
     ) {
         val dateString = parameters[PARAM_DATE] ?: return
+        val parsed = runCatching { LocalDate.parse(dateString) }.getOrNull() ?: return
+        val app = context.applicationContext
+        val entry = EntryPointAccessors.fromApplication(app, WidgetEntryPoint::class.java)
+        val zone = entry.settingsRepository().settings.first().zone
+        val today = LocalDate.now(zone)
+
         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
             prefs.toMutablePreferences().apply {
-                this[SELECTED_DATE_KEY] = dateString
+                if (parsed == today) {
+                    remove(SELECTED_DATE_KEY)
+                } else {
+                    this[SELECTED_DATE_KEY] = dateString
+                }
             }
         }
         SeedlyWidget().update(context, glanceId)
@@ -130,23 +166,50 @@ class ToggleActivityAction : ActionCallback {
     ) {
         val key = parameters[PARAM_KEY] ?: return
         val dateString = parameters[PARAM_DATE] ?: return
-        val completed = parameters[PARAM_COMPLETED] ?: false
+        val targetDate = runCatching { LocalDate.parse(dateString) }.getOrNull() ?: return
 
         val app = context.applicationContext
         val entry = EntryPointAccessors.fromApplication(app, WidgetEntryPoint::class.java)
+        val zone = entry.settingsRepository().settings.first().zone
+        val today = LocalDate.now(zone)
         val now = System.currentTimeMillis()
 
         if (key.startsWith("task:")) {
             val taskId = key.removePrefix("task:")
-            entry.taskDao().setCompleted(
+            val task = entry.taskDao().getTaskById(taskId) ?: return
+            val taskDue = LocalDate.ofEpochDay(task.dueDay)
+            if (!task.isCompleted && taskDue.isAfter(today)) return
+
+            val nextCompleted = !task.isCompleted
+            val updated = entry.taskDao().setCompleted(
                 id = taskId,
-                completed = !completed,
-                completedAt = if (!completed) now else null,
+                completed = nextCompleted,
+                completedAt = if (nextCompleted) now else null,
                 updatedAt = now
             )
+            if (updated == 1) {
+                entry.syncQueueRecorder().recordUpsert(SyncEntityType.TASK, taskId, now)
+                entry.completionLog().mark(key, nextCompleted, now)
+                if (nextCompleted && targetDate == today && taskDue == today) {
+                    entry.xpAwarder().onTaskCompleted(taskId, targetDate, today)
+                }
+                if (nextCompleted) {
+                    entry.reminderScheduler().cancelTask(taskId)
+                } else {
+                    entry.reminderScheduler().scheduleTaskById(taskId)
+                }
+            }
         } else if (key.startsWith("habit:")) {
             val habitId = key.removePrefix("habit:")
+            val wasCompleted = entry.habitRepository().observeLogsByDate(dateString).first()
+                .any { it.habitId == habitId && it.isCompleted }
+            if (!wasCompleted && targetDate.isAfter(today)) return
+
             entry.habitRepository().toggleHabitCompletion(habitId, dateString)
+            if (!wasCompleted) {
+                entry.xpAwarder().onHabitCompleted(habitId, targetDate, today)
+            }
+            entry.reminderScheduler().scheduleHabitById(habitId)
         }
         refreshWidgets(context)
     }
@@ -170,62 +233,70 @@ private fun WidgetContent(state: WidgetState, strings: WidgetStrings) {
     val size = LocalSize.current
     val wide = size.width >= 220.dp
     val tall = size.height >= 260.dp
-    val context = LocalContext.current
+    val openHomeAction = openHome(LocalContext.current)
 
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(ImageProvider(R.drawable.widget_bg_light))
             .cornerRadius(24.dp)
+            .clickable(openHomeAction)
             .padding(14.dp)
-            .clickable(openHome(context))
     ) {
         when {
             wide && tall -> {
-                Header(state, strings)
+                Header(state, strings, openHomeAction)
                 Spacer(GlanceModifier.height(8.dp))
                 WeekStrip(state, strings)
                 Spacer(GlanceModifier.height(8.dp))
-                Progress(state, strings)
+                Progress(state, strings, openHomeAction)
                 Spacer(GlanceModifier.height(6.dp))
-                ItemList(state, strings, GlanceModifier.defaultWeight())
+                ItemList(state, strings, GlanceModifier.defaultWeight(), openHomeAction)
                 Spacer(GlanceModifier.height(6.dp))
-                RecentStrip(state, strings)
+                RecentStrip(state, strings, openHomeAction)
             }
             wide && size.height >= 170.dp -> {
-                Header(state, strings)
+                Header(state, strings, openHomeAction)
                 Spacer(GlanceModifier.height(6.dp))
-                Progress(state, strings)
+                Progress(state, strings, openHomeAction)
                 Spacer(GlanceModifier.height(4.dp))
-                ItemList(state, strings, GlanceModifier.defaultWeight())
+                ItemList(state, strings, GlanceModifier.defaultWeight(), openHomeAction)
             }
             wide -> {
-                Header(state, strings)
+                Header(state, strings, openHomeAction)
                 Spacer(GlanceModifier.height(8.dp))
                 WeekStrip(state, strings)
                 Spacer(GlanceModifier.height(10.dp))
-                Progress(state, strings)
+                Progress(state, strings, openHomeAction)
                 Spacer(GlanceModifier.defaultWeight())
-                RecentStrip(state, strings)
+                RecentStrip(state, strings, openHomeAction)
             }
             else -> {
-                Text(strings.displayDate(state.selectedDate, state.today), style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Palette.text))
-                Spacer(GlanceModifier.height(4.dp))
-                Text(
-                    "${state.doneToday}/${state.dueToday}",
-                    style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Palette.accent)
-                )
-                Text("${state.percent}%", style = TextStyle(fontSize = 12.sp, color = Palette.muted))
+                Column(GlanceModifier.fillMaxWidth().clickable(openHomeAction)) {
+                    Text(
+                        strings.displayDate(state.selectedDate, state.today),
+                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Palette.text)
+                    )
+                    Spacer(GlanceModifier.height(4.dp))
+                    Text(
+                        "${state.doneToday}/${state.dueToday}",
+                        style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Palette.accent)
+                    )
+                    Text("${state.percent}%", style = TextStyle(fontSize = 12.sp, color = Palette.muted))
+                }
                 Spacer(GlanceModifier.defaultWeight())
-                HeatSquares(state)
+                HeatSquares(state, openHomeAction)
             }
         }
     }
 }
 
 @Composable
-private fun Header(state: WidgetState, strings: WidgetStrings) {
-    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun Header(state: WidgetState, strings: WidgetStrings, openHomeAction: Action) {
+    Row(
+        GlanceModifier.fillMaxWidth().clickable(openHomeAction),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             strings.displayDate(state.selectedDate, state.today),
             modifier = GlanceModifier.defaultWeight(),
@@ -281,8 +352,8 @@ private fun Dot(dot: DotState) {
 }
 
 @Composable
-private fun Progress(state: WidgetState, strings: WidgetStrings) {
-    Column(GlanceModifier.fillMaxWidth()) {
+private fun Progress(state: WidgetState, strings: WidgetStrings, openHomeAction: Action) {
+    Column(GlanceModifier.fillMaxWidth().clickable(openHomeAction)) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 strings.progress(state.doneToday, state.dueToday),
@@ -302,9 +373,14 @@ private fun Progress(state: WidgetState, strings: WidgetStrings) {
 }
 
 @Composable
-private fun ItemList(state: WidgetState, strings: WidgetStrings, modifier: GlanceModifier) {
+private fun ItemList(
+    state: WidgetState,
+    strings: WidgetStrings,
+    modifier: GlanceModifier,
+    openHomeAction: Action
+) {
     if (state.items.isEmpty()) {
-        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(modifier.fillMaxWidth().clickable(openHomeAction), contentAlignment = Alignment.Center) {
             Text(strings.empty, style = TextStyle(fontSize = 13.sp, color = Palette.muted))
         }
         return
@@ -324,8 +400,7 @@ private fun ItemRow(item: WidgetItem, selectedDate: LocalDate, strings: WidgetSt
     val warn = item.overdueDays > 0 || item.late
     val toggleParams = actionParametersOf(
         PARAM_KEY to item.key,
-        PARAM_DATE to selectedDate.toString(),
-        PARAM_COMPLETED to item.done
+        PARAM_DATE to selectedDate.toString()
     )
     Column(GlanceModifier.fillMaxWidth()) {
         Row(
@@ -371,20 +446,23 @@ private fun ItemRow(item: WidgetItem, selectedDate: LocalDate, strings: WidgetSt
 }
 
 @Composable
-private fun RecentStrip(state: WidgetState, strings: WidgetStrings) {
-    Column(GlanceModifier.fillMaxWidth()) {
+private fun RecentStrip(state: WidgetState, strings: WidgetStrings, openHomeAction: Action) {
+    Column(GlanceModifier.fillMaxWidth().clickable(openHomeAction)) {
         Text(
             strings.recent,
             style = TextStyle(fontSize = 11.sp, color = Palette.muted)
         )
         Spacer(GlanceModifier.height(4.dp))
-        HeatSquares(state)
+        HeatSquares(state, openHomeAction)
     }
 }
 
 @Composable
-private fun HeatSquares(state: WidgetState) {
-    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun HeatSquares(state: WidgetState, openHomeAction: Action) {
+    Row(
+        GlanceModifier.fillMaxWidth().clickable(openHomeAction),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         state.recentLevels.take(7).forEach { level ->
             val drawable = heatDrawables[level.coerceIn(0, 4)]
             Box(

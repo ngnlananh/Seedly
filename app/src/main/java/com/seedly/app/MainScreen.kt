@@ -101,7 +101,7 @@ fun MainScreen(
     }
 
     LaunchedEffect(openHomeSignal) {
-        if (openHomeSignal > 0 && current != Tab.HOME.route) {
+        if (openHomeSignal > 0 && current != null && current != Tab.HOME.route) {
             nav.navigate(Tab.HOME.route) {
                 popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true

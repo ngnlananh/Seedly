@@ -3,6 +3,7 @@ package com.seedly.app.reminder
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.seedly.app.widget.WidgetSync
 import dagger.hilt.android.EntryPointAccessors
 
 class ReminderWorker(
@@ -40,6 +41,7 @@ class RescheduleRemindersWorker(
             ReminderEntryPoint::class.java
         )
         entryPoint.reminderExecutor().rescheduleAll()
+        WidgetSync.refresh(applicationContext)
         return Result.success()
     }
 }
