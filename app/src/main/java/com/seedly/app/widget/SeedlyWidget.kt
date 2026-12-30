@@ -88,6 +88,7 @@ class SeedlyWidget : GlanceAppWidget() {
         val initial = source.first()
         provideContent {
             val data by remember { source }.collectAsState(initial)
+            // Đọc state để vẽ lại khi đổi ngày chọn hoặc khi refreshWidgets() được gọi
             val selected = currentState<Preferences>()[SELECTED_DATE_KEY]
                 ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val state = buildWidgetState(
@@ -98,6 +99,7 @@ class SeedlyWidget : GlanceAppWidget() {
     }
 }
 
+/** Mở app và chuyển thẳng về tab Home, kể cả khi app đang ở tab khác. */
 internal fun openHome(context: Context): Action = actionStartActivity(
     Intent(context, MainActivity::class.java)
         .putExtra(ReminderNotificationManager.EXTRA_OPEN_HOME, true)
