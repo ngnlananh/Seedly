@@ -6,13 +6,27 @@ import com.seedly.app.data.local.entity.HabitScheduleEntity
 import com.seedly.app.data.local.entity.SyncEntityType
 import com.seedly.app.data.local.entity.SyncOperationEntity
 import com.seedly.app.data.local.entity.TaskEntity
+import com.seedly.app.data.local.entity.XpTransactionEntity
 import com.seedly.app.data.remote.SyncPayload
 import com.seedly.app.data.remote.SyncRemoteDataSource
+import com.seedly.app.data.xp.RoomXpLedger
+import com.seedly.app.domain.xp.XpSource
+import com.seedly.app.domain.xp.XpTransaction
+import com.seedly.app.settings.Accent
+import com.seedly.app.settings.AppSettings
+import com.seedly.app.settings.Language
+import com.seedly.app.settings.SettingsSyncStore
+import com.seedly.app.settings.SyncedSettings
+import com.seedly.app.settings.ThemeMode
 import com.seedly.app.testutil.FakeHabitDao
 import com.seedly.app.testutil.FakeHabitLogDao
 import com.seedly.app.testutil.FakeHabitScheduleDao
 import com.seedly.app.testutil.FakeSyncQueueDao
 import com.seedly.app.testutil.FakeTaskDao
+import com.seedly.app.testutil.FakeXpTransactionDao
+import java.time.DayOfWeek
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -48,12 +62,19 @@ class FirestoreSyncRepositoryTest {
                 current.schedules.associateBy { it.habitId to it.effectiveFrom } +
                     payload.schedules.associateBy { it.habitId to it.effectiveFrom }
                 ).values.toList()
+            val mergedXp = (
+                current.xpTransactions.associateBy { it.id } +
+                    payload.xpTransactions.associateBy { it.id }
+                ).values.toList()
+            val mergedSettings = payload.settings ?: current.settings
 
             store[uid] = SyncPayload(
                 habits = mergedHabits,
                 habitLogs = mergedLogs,
                 tasks = mergedTasks,
-                schedules = mergedSchedules
+                schedules = mergedSchedules,
+                xpTransactions = mergedXp,
+                settings = mergedSettings
             )
         }
 
@@ -69,7 +90,9 @@ class FirestoreSyncRepositoryTest {
                 habits = current.habits.filterNot { it.id in habitDeletes },
                 habitLogs = current.habitLogs.filterNot { it.id in logDeletes },
                 tasks = current.tasks.filterNot { it.id in taskDeletes },
-                schedules = current.schedules.filterNot { "${it.habitId}_${it.effectiveFrom}" in scheduleDeletes }
+                schedules = current.schedules.filterNot { "${it.habitId}_${it.effectiveFrom}" in scheduleDeletes },
+                xpTransactions = current.xpTransactions,
+                settings = current.settings
             )
         }
     }
@@ -82,14 +105,32 @@ class FirestoreSyncRepositoryTest {
         }
     }
 
+    private class FakeSettingsSyncStore(
+        initial: SyncedSettings = SyncedSettings(AppSettings(), 0L)
+    ) : SettingsSyncStore {
+        var current: SyncedSettings = initial
+
+        override suspend fun getSettings(): SyncedSettings = current
+
+        override suspend fun applyRemoteSettings(synced: SyncedSettings) {
+            current = synced
+        }
+
+        override suspend fun resetToDefaults() {
+            current = SyncedSettings(AppSettings(), 0L)
+        }
+    }
+
     private data class Device(
         val habitDao: FakeHabitDao,
         val logDao: FakeHabitLogDao,
         val taskDao: FakeTaskDao,
         val scheduleDao: FakeHabitScheduleDao,
+        val xpDao: FakeXpTransactionDao,
         val syncQueueDao: FakeSyncQueueDao,
         val syncRecorder: RoomSyncQueueRecorder,
         val ownerStore: FakeAccountOwnerStore,
+        val settingsStore: FakeSettingsSyncStore,
         val syncRepo: FirestoreSyncRepository
     )
 
@@ -101,13 +142,15 @@ class FirestoreSyncRepositoryTest {
         val habitDao = FakeHabitDao(logDao)
         val taskDao = FakeTaskDao()
         val scheduleDao = FakeHabitScheduleDao()
+        val xpDao = FakeXpTransactionDao()
         val syncQueueDao = FakeSyncQueueDao()
         val syncRecorder = RoomSyncQueueRecorder(syncQueueDao)
         val ownerStore = FakeAccountOwnerStore(initialOwnerUid)
+        val settingsStore = FakeSettingsSyncStore()
         val syncRepo = FirestoreSyncRepository(
-            habitDao, logDao, taskDao, scheduleDao, syncQueueDao, remote, ownerStore
+            habitDao, logDao, taskDao, scheduleDao, xpDao, syncQueueDao, remote, ownerStore, settingsStore
         )
-        return Device(habitDao, logDao, taskDao, scheduleDao, syncQueueDao, syncRecorder, ownerStore, syncRepo)
+        return Device(habitDao, logDao, taskDao, scheduleDao, xpDao, syncQueueDao, syncRecorder, ownerStore, settingsStore, syncRepo)
     }
 
     @Test
@@ -323,5 +366,113 @@ class FirestoreSyncRepositoryTest {
         device.syncRepo.resetSession()
         device.syncRepo.syncIfNeeded("user-123")
         assertEquals(2, remote.fetchCalls)
+    }
+
+    @Test
+    fun treeXpAndSettingsSyncAcrossDevices() = runBlocking {
+        val remote = FakeSyncRemoteDataSource()
+        val device1 = createDevice(remote)
+        val device2 = createDevice(remote)
+
+        val ledger1 = RoomXpLedger(device1.xpDao, device1.syncRecorder)
+        val insertedFirst = ledger1.insertIfAbsent(
+            XpTransaction("habit:h1:2026-12-29", XpSource.HABIT, "h1", 20, LocalDate.of(2026, 12, 29), 1_000L)
+        )
+        val insertedDuplicate = ledger1.insertIfAbsent(
+            XpTransaction("habit:h1:2026-12-29", XpSource.HABIT, "h1", 20, LocalDate.of(2026, 12, 29), 1_500L)
+        )
+        ledger1.insertIfAbsent(
+            XpTransaction("task:t1", XpSource.TASK, "t1", 5, LocalDate.of(2026, 12, 29), 2_000L)
+        )
+
+        assertTrue(insertedFirst)
+        assertTrue(!insertedDuplicate)
+        assertEquals(2, device1.syncQueueDao.getAll().size)
+
+        val customSettings = AppSettings(
+            themeMode = ThemeMode.DARK,
+            accent = Accent.PURPLE,
+            language = Language.EN,
+            timeZone = "Asia/Ho_Chi_Minh",
+            firstDay = DayOfWeek.SUNDAY,
+            dailyReminder = true,
+            reminderMinutes = 20 * 60 + 15,
+            streakAlert = true,
+            sound = true
+        )
+        device1.settingsStore.applyRemoteSettings(SyncedSettings(customSettings, updatedAt = 3_000L))
+
+        device1.syncRepo.syncIfNeeded("user-123")
+
+        assertEquals(2, remote.getStored("user-123").xpTransactions.size)
+        assertEquals(customSettings, remote.getStored("user-123").settings?.settings)
+
+        // Device 2 logs in with the same account
+        device2.syncRepo.syncIfNeeded("user-123")
+
+        assertEquals(25, device2.xpDao.observeTotal().first())
+        assertEquals(customSettings, device2.settingsStore.getSettings().settings)
+        assertEquals(3_000L, device2.settingsStore.getSettings().updatedAt)
+    }
+
+    @Test
+    fun switchingAccountsClearsPreviousTreeXpAndResetsSettings() = runBlocking {
+        val remote = FakeSyncRemoteDataSource()
+        remote.seed(
+            "user-B",
+            SyncPayload(
+                xpTransactions = listOf(
+                    XpTransactionEntity("task:tB", "TASK", "tB", 15, "2026-12-29", 1_000L, "VALID")
+                ),
+                settings = SyncedSettings(
+                    settings = AppSettings(themeMode = ThemeMode.LIGHT, accent = Accent.ORANGE),
+                    updatedAt = 1_000L
+                )
+            )
+        )
+
+        val device = createDevice(remote, initialOwnerUid = "user-A")
+        device.xpDao.insertIfAbsent(
+            XpTransactionEntity("habit:hA:2026-12-29", "HABIT", "hA", 200, "2026-12-29", 5_000L, "VALID")
+        )
+        device.settingsStore.applyRemoteSettings(
+            SyncedSettings(AppSettings(themeMode = ThemeMode.DARK, accent = Accent.BLUE), updatedAt = 5_000L)
+        )
+
+        device.syncRepo.syncIfNeeded("user-B")
+
+        assertEquals(15, device.xpDao.observeTotal().first())
+        assertEquals(Accent.ORANGE, device.settingsStore.getSettings().settings.accent)
+        assertEquals(ThemeMode.LIGHT, device.settingsStore.getSettings().settings.themeMode)
+        assertEquals(1, remote.getStored("user-B").xpTransactions.size)
+    }
+
+    @Test
+    fun guestTreeXpAndSettingsMergeOnLogin() = runBlocking {
+        val remote = FakeSyncRemoteDataSource()
+        remote.seed(
+            "user-123",
+            SyncPayload(
+                xpTransactions = listOf(
+                    XpTransactionEntity("habit:h-cloud:2026-12-28", "HABIT", "h-cloud", 20, "2026-12-28", 1_000L, "VALID")
+                ),
+                settings = SyncedSettings(AppSettings(accent = Accent.GREEN), updatedAt = 1_000L)
+            )
+        )
+
+        val device = createDevice(remote, initialOwnerUid = null)
+        device.xpDao.insertIfAbsent(
+            XpTransactionEntity("task:t-guest", "TASK", "t-guest", 5, "2026-12-29", 2_000L, "VALID")
+        )
+        device.settingsStore.applyRemoteSettings(
+            SyncedSettings(AppSettings(accent = Accent.PURPLE, dailyReminder = true), updatedAt = 2_000L)
+        )
+
+        device.syncRepo.syncIfNeeded("user-123")
+
+        assertEquals(25, device.xpDao.observeTotal().first())
+        assertEquals(2, remote.getStored("user-123").xpTransactions.size)
+        assertEquals(Accent.PURPLE, device.settingsStore.getSettings().settings.accent)
+        assertEquals(Accent.PURPLE, remote.getStored("user-123").settings?.settings?.accent)
     }
 }

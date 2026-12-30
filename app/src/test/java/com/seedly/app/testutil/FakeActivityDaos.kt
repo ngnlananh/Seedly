@@ -3,9 +3,11 @@ package com.seedly.app.testutil
 import com.seedly.app.data.local.dao.HabitDao
 import com.seedly.app.data.local.dao.HabitLogDao
 import com.seedly.app.data.local.dao.TaskDao
+import com.seedly.app.data.local.dao.XpTransactionDao
 import com.seedly.app.data.local.entity.HabitEntity
 import com.seedly.app.data.local.entity.HabitLogEntity
 import com.seedly.app.data.local.entity.TaskEntity
+import com.seedly.app.data.local.entity.XpTransactionEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -294,4 +296,36 @@ internal class FakeSyncQueueDao : com.seedly.app.data.local.dao.SyncQueueDao {
 internal class FakeCompletionLog : com.seedly.app.ui.list.CompletionLog(android.content.ContextWrapper(null)) {
     override val completedAt: Flow<Map<String, Long>> = MutableStateFlow(emptyMap())
     override suspend fun mark(key: String, completed: Boolean, nowMillis: Long) {}
+}
+
+internal class FakeXpTransactionDao : XpTransactionDao {
+    private val transactions = MutableStateFlow<List<XpTransactionEntity>>(emptyList())
+
+    override suspend fun insertIfAbsent(transaction: XpTransactionEntity): Long {
+        if (transactions.value.any { it.id == transaction.id }) return -1L
+        transactions.value = transactions.value + transaction
+        return 1L
+    }
+
+    override suspend fun insertAllIfAbsent(transactions: List<XpTransactionEntity>) {
+        val existingIds = this.transactions.value.mapTo(mutableSetOf()) { it.id }
+        val toAdd = transactions.filter { it.id !in existingIds }
+        if (toAdd.isNotEmpty()) {
+            this.transactions.value = this.transactions.value + toAdd
+        }
+    }
+
+    override suspend fun getAll(): List<XpTransactionEntity> = transactions.value
+
+    override suspend fun deleteAll() {
+        transactions.value = emptyList()
+    }
+
+    override suspend fun sumFor(source: String, date: String): Int =
+        transactions.value
+            .filter { it.source == source && it.date == date && it.status == "VALID" }
+            .sumOf { it.amount }
+
+    override fun observeTotal(): Flow<Int> =
+        transactions.map { list -> list.filter { it.status == "VALID" }.sumOf { it.amount } }
 }

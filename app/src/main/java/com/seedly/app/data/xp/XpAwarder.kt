@@ -1,8 +1,11 @@
 package com.seedly.app.data.xp
 
 import com.seedly.app.data.local.dao.XpTransactionDao
+import com.seedly.app.data.local.entity.SyncEntityType
 import com.seedly.app.data.local.entity.XpTransactionEntity
 import com.seedly.app.data.repository.HabitScheduleRepository
+import com.seedly.app.data.repository.NoOpSyncQueueRecorder
+import com.seedly.app.data.repository.SyncQueueRecorder
 import com.seedly.app.domain.repository.HabitRepository
 import com.seedly.app.domain.streak.isHabitDueOn
 import com.seedly.app.domain.streak.streakFor
@@ -37,8 +40,9 @@ class XpAwarder(
     constructor(
         dao: XpTransactionDao,
         habits: HabitRepository,
-        schedules: HabitScheduleRepository
-    ) : this(RoomXpLedger(dao), HabitXpSourceImpl(habits, schedules))
+        schedules: HabitScheduleRepository,
+        syncQueueRecorder: SyncQueueRecorder
+    ) : this(RoomXpLedger(dao, syncQueueRecorder), HabitXpSourceImpl(habits, schedules))
 
     private val lock = Mutex()
 
@@ -88,7 +92,10 @@ class XpAwarder(
     }
 }
 
-class RoomXpLedger(private val dao: XpTransactionDao) : XpLedger {
+class RoomXpLedger(
+    private val dao: XpTransactionDao,
+    private val syncQueueRecorder: SyncQueueRecorder = NoOpSyncQueueRecorder
+) : XpLedger {
     override suspend fun insertIfAbsent(tx: XpTransaction): Boolean {
         val row = XpTransactionEntity(
             id = tx.id,
@@ -99,7 +106,11 @@ class RoomXpLedger(private val dao: XpTransactionDao) : XpLedger {
             createdAt = tx.createdAt,
             status = "VALID"
         )
-        return dao.insertIfAbsent(row) != -1L
+        val inserted = dao.insertIfAbsent(row) != -1L
+        if (inserted) {
+            syncQueueRecorder.recordUpsert(SyncEntityType.XP_TRANSACTION, tx.id, tx.createdAt)
+        }
+        return inserted
     }
 
     override suspend fun sumFor(source: XpSource, date: LocalDate): Int =

@@ -10,6 +10,14 @@ import com.seedly.app.data.local.entity.HabitScheduleEntity
 import com.seedly.app.data.local.entity.SyncEntityType
 import com.seedly.app.data.local.entity.SyncOperationEntity
 import com.seedly.app.data.local.entity.TaskEntity
+import com.seedly.app.data.local.entity.XpTransactionEntity
+import com.seedly.app.settings.Accent
+import com.seedly.app.settings.AppSettings
+import com.seedly.app.settings.Language
+import com.seedly.app.settings.SyncedSettings
+import com.seedly.app.settings.ThemeMode
+import com.seedly.app.settings.toSettingEnum
+import java.time.DayOfWeek
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
@@ -28,12 +36,16 @@ class FirestoreSyncDataSource @Inject constructor(
         val logsDeferred = async { userDoc.collection(COLLECTION_HABIT_LOGS).get().await() }
         val tasksDeferred = async { userDoc.collection(COLLECTION_TASKS).get().await() }
         val schedulesDeferred = async { userDoc.collection(COLLECTION_HABIT_SCHEDULES).get().await() }
+        val xpDeferred = async { userDoc.collection(COLLECTION_XP_TRANSACTIONS).get().await() }
+        val settingsDeferred = async { userDoc.collection(COLLECTION_SETTINGS).document(DOC_APP_SETTINGS).get().await() }
 
         SyncPayload(
             habits = habitsDeferred.await().documents.mapNotNull { it.toHabitEntity() },
             habitLogs = logsDeferred.await().documents.mapNotNull { it.toHabitLogEntity() },
             tasks = tasksDeferred.await().documents.mapNotNull { it.toTaskEntity() },
-            schedules = schedulesDeferred.await().documents.mapNotNull { it.toHabitScheduleEntity() }
+            schedules = schedulesDeferred.await().documents.mapNotNull { it.toHabitScheduleEntity() },
+            xpTransactions = xpDeferred.await().documents.mapNotNull { it.toXpTransactionEntity() },
+            settings = settingsDeferred.await().toSyncedSettings()
         )
     }
 
@@ -52,6 +64,12 @@ class FirestoreSyncDataSource @Inject constructor(
             payload.schedules.forEach { schedule ->
                 val docId = "${schedule.habitId}_${schedule.effectiveFrom}"
                 add(userDoc.collection(COLLECTION_HABIT_SCHEDULES).document(docId) to schedule.toFirestoreMap())
+            }
+            payload.xpTransactions.forEach { tx ->
+                add(userDoc.collection(COLLECTION_XP_TRANSACTIONS).document(tx.id) to tx.toFirestoreMap())
+            }
+            payload.settings?.let { synced ->
+                add(userDoc.collection(COLLECTION_SETTINGS).document(DOC_APP_SETTINGS) to synced.toFirestoreMap())
             }
         }
 
@@ -133,6 +151,29 @@ class FirestoreSyncDataSource @Inject constructor(
         "updatedAt" to updatedAt
     )
 
+    private fun XpTransactionEntity.toFirestoreMap(): Map<String, Any?> = mapOf(
+        "id" to id,
+        "source" to source,
+        "activityId" to activityId,
+        "amount" to amount,
+        "date" to date,
+        "createdAt" to createdAt,
+        "status" to status
+    )
+
+    private fun SyncedSettings.toFirestoreMap(): Map<String, Any?> = mapOf(
+        "themeMode" to settings.themeMode.name,
+        "accent" to settings.accent.name,
+        "language" to settings.language.name,
+        "timeZone" to settings.timeZone,
+        "firstDay" to settings.firstDay.name,
+        "dailyReminder" to settings.dailyReminder,
+        "reminderMinutes" to settings.reminderMinutes,
+        "streakAlert" to settings.streakAlert,
+        "sound" to settings.sound,
+        "updatedAt" to updatedAt
+    )
+
     private fun DocumentSnapshot.toHabitEntity(): HabitEntity? {
         val docId = getString("id") ?: id
         val title = getString("title") ?: return null
@@ -211,6 +252,41 @@ class FirestoreSyncDataSource @Inject constructor(
         )
     }
 
+    private fun DocumentSnapshot.toXpTransactionEntity(): XpTransactionEntity? {
+        val docId = getString("id") ?: id
+        val source = getString("source") ?: return null
+        val activityId = getString("activityId") ?: return null
+        val amount = getIntValue("amount") ?: return null
+        val date = getString("date") ?: return null
+
+        return XpTransactionEntity(
+            id = docId,
+            source = source,
+            activityId = activityId,
+            amount = amount,
+            date = date,
+            createdAt = getLongValue("createdAt") ?: 0L,
+            status = getString("status") ?: "VALID"
+        )
+    }
+
+    private fun DocumentSnapshot.toSyncedSettings(): SyncedSettings? {
+        if (!exists()) return null
+        val updatedAt = getLongValue("updatedAt") ?: return null
+        val settings = AppSettings(
+            themeMode = getString("themeMode").toSettingEnum(ThemeMode.SYSTEM),
+            accent = getString("accent").toSettingEnum(Accent.GREEN),
+            language = getString("language").toSettingEnum(Language.VI),
+            timeZone = getString("timeZone") ?: "",
+            firstDay = getString("firstDay").toSettingEnum(DayOfWeek.MONDAY),
+            dailyReminder = getBoolean("dailyReminder") ?: false,
+            reminderMinutes = getIntValue("reminderMinutes") ?: (8 * 60),
+            streakAlert = getBoolean("streakAlert") ?: false,
+            sound = getBoolean("sound") ?: false
+        )
+        return SyncedSettings(settings = settings, updatedAt = updatedAt)
+    }
+
     private fun DocumentSnapshot.getLongValue(field: String): Long? =
         (get(field) as? Number)?.toLong()
 
@@ -223,6 +299,9 @@ class FirestoreSyncDataSource @Inject constructor(
         const val COLLECTION_HABIT_LOGS = "habit_logs"
         const val COLLECTION_TASKS = "tasks"
         const val COLLECTION_HABIT_SCHEDULES = "habit_schedules"
+        const val COLLECTION_XP_TRANSACTIONS = "xp_transactions"
+        const val COLLECTION_SETTINGS = "settings"
+        const val DOC_APP_SETTINGS = "app_settings"
         const val MAX_BATCH_SIZE = 450
     }
 }
