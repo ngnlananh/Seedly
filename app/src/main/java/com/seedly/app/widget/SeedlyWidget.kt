@@ -70,6 +70,14 @@ private val PARAM_DATE = ActionParameters.Key<String>("date")
 private val PARAM_KEY = ActionParameters.Key<String>("key")
 private val PARAM_COMPLETED = ActionParameters.Key<Boolean>("completed")
 
+private val heatDrawables = listOf(
+    R.drawable.widget_heat_0,
+    R.drawable.widget_heat_1,
+    R.drawable.widget_heat_2,
+    R.drawable.widget_heat_3,
+    R.drawable.widget_heat_4
+)
+
 class SeedlyWidget : GlanceAppWidget() {
 
     override val sizeMode = SizeMode.Exact
@@ -80,7 +88,6 @@ class SeedlyWidget : GlanceAppWidget() {
         val initial = source.first()
         provideContent {
             val data by remember { source }.collectAsState(initial)
-            // Đọc state để vẽ lại khi đổi ngày chọn hoặc khi refreshWidgets() được gọi
             val selected = currentState<Preferences>()[SELECTED_DATE_KEY]
                 ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val state = buildWidgetState(
@@ -91,7 +98,6 @@ class SeedlyWidget : GlanceAppWidget() {
     }
 }
 
-/** Mở app và chuyển thẳng về tab Home, kể cả khi app đang ở tab khác. */
 internal fun openHome(context: Context): Action = actionStartActivity(
     Intent(context, MainActivity::class.java)
         .putExtra(ReminderNotificationManager.EXTRA_OPEN_HOME, true)
@@ -155,14 +161,6 @@ private object Palette {
     val track = palette(0xFFD3DED2, 0xFF2C362C)
     val divider = palette(0xFFE3E8E0, 0xFF2C362C)
     val danger = palette(0xFFB5483A, 0xFFF0A090)
-
-    val levels = listOf(
-        palette(0xFFC9D6C7, 0xFF2C362C),
-        palette(0xFFA8C3A8, 0xFF3F5A45),
-        palette(0xFF7FA583, 0xFF5E8A66),
-        palette(0xFF5A8A63, 0xFF86B58C),
-        palette(0xFF3F6B4A, 0xFF9CCB9F)
-    )
 }
 
 @Composable
@@ -175,7 +173,7 @@ private fun WidgetContent(state: WidgetState, strings: WidgetStrings) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(Palette.surface)
+            .background(ImageProvider(R.drawable.widget_bg_light))
             .cornerRadius(24.dp)
             .padding(14.dp)
             .clickable(openHome(context))
@@ -217,7 +215,7 @@ private fun WidgetContent(state: WidgetState, strings: WidgetStrings) {
                 )
                 Text("${state.percent}%", style = TextStyle(fontSize = 12.sp, color = Palette.muted))
                 Spacer(GlanceModifier.defaultWeight())
-                HeatSquares(state, 12.dp, 3.dp)
+                HeatSquares(state)
             }
         }
     }
@@ -334,8 +332,8 @@ private fun ItemRow(item: WidgetItem, selectedDate: LocalDate, strings: WidgetSt
         ) {
             Box(
                 modifier = GlanceModifier
-                    .size(28.dp)
-                    .cornerRadius(14.dp)
+                    .size(24.dp)
+                    .cornerRadius(12.dp)
                     .clickable(actionRunCallback<ToggleActivityAction>(toggleParams)),
                 contentAlignment = Alignment.Center
             ) {
@@ -372,24 +370,31 @@ private fun ItemRow(item: WidgetItem, selectedDate: LocalDate, strings: WidgetSt
 
 @Composable
 private fun RecentStrip(state: WidgetState, strings: WidgetStrings) {
-    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Column(GlanceModifier.fillMaxWidth()) {
         Text(
             strings.recent,
-            modifier = GlanceModifier.defaultWeight(),
-            style = TextStyle(fontSize = 12.sp, color = Palette.muted)
+            style = TextStyle(fontSize = 11.sp, color = Palette.muted)
         )
-        HeatSquares(state, 14.dp, 4.dp)
+        Spacer(GlanceModifier.height(4.dp))
+        HeatSquares(state)
     }
 }
 
 @Composable
-private fun HeatSquares(state: WidgetState, size: Dp, gap: Dp) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        state.recentLevels.forEachIndexed { index, level ->
-            if (index > 0) Spacer(GlanceModifier.width(gap))
+private fun HeatSquares(state: WidgetState) {
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        state.recentLevels.take(7).forEach { level ->
+            val drawable = heatDrawables[level.coerceIn(0, 4)]
             Box(
-                GlanceModifier.size(size).background(Palette.levels[level.coerceIn(0, 4)]).cornerRadius(4.dp)
-            ) {}
+                modifier = GlanceModifier.defaultWeight().padding(horizontal = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    ImageProvider(drawable),
+                    contentDescription = null,
+                    modifier = GlanceModifier.fillMaxWidth().height(10.dp)
+                )
+            }
         }
     }
 }
