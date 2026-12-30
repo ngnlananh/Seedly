@@ -10,6 +10,8 @@ import com.seedly.app.data.repository.RoomSyncQueueRecorder
 import com.seedly.app.data.repository.SyncQueueRecorder
 import com.seedly.app.domain.repository.AuthRepository
 import com.seedly.app.domain.repository.HabitRepository
+import com.seedly.app.settings.SettingsRepository
+import com.seedly.app.settings.SettingsSyncStore
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -49,4 +51,10 @@ abstract class RepositoryModule {
     abstract fun bindAccountOwnerStore(
         impl: AuthPreferencesAccountOwnerStore
     ): AccountOwnerStore
+
+    @Binds
+    @Singleton
+    abstract fun bindSettingsSyncStore(
+        impl: SettingsRepository
+    ): SettingsSyncStore
 }
