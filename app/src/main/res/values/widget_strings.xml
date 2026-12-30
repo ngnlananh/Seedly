@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Seedly</string>
+    <string name="widget_description">Tiến độ hôm nay, danh sách việc và lịch sử 7 ngày</string>
+    <string name="widget_today">Hôm nay</string>
+    <string name="widget_progress">%1$d/%2$d hoạt động</string>
+    <string name="widget_recent">7 ngày qua</string>
+    <string name="widget_empty">Hôm nay không có việc nào</string>
+    <string name="widget_all_day">Cả ngày</string>
+</resources>

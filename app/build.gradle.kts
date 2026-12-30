@@ -91,4 +91,6 @@ dependencies {
 
     implementation("androidx.datastore:datastore-preferences:1.2.0")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
+
+    implementation("androidx.glance:glance-appwidget:1.1.1")
 }
