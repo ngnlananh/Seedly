@@ -240,7 +240,8 @@ private fun WeekStrip(state: WidgetState, strings: WidgetStrings) {
     Row(GlanceModifier.fillMaxWidth()) {
         state.week.forEach { cell ->
             val base = GlanceModifier.defaultWeight().padding(vertical = 4.dp)
-            val modifier = if (cell.isSelected) base.background(Palette.accentContainer).cornerRadius(14.dp) else base
+            val highlight = if (cell.isSelected) R.drawable.widget_day_selected else R.drawable.widget_day_normal
+            val modifier = base.background(ImageProvider(highlight))
             Column(
                 modifier = modifier.clickable(
                     actionRunCallback<SelectWidgetDateAction>(
