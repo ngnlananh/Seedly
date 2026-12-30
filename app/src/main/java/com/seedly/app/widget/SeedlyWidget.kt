@@ -1,34 +1,40 @@
 package com.seedly.app.widget
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.currentState
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
-import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
-import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
@@ -49,11 +55,15 @@ import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import com.seedly.app.MainActivity
 import com.seedly.app.R
+import com.seedly.app.reminder.ReminderNotificationManager
 import com.seedly.app.domain.widget.DotState
 import com.seedly.app.domain.widget.WidgetItem
 import com.seedly.app.domain.widget.WidgetState
+import com.seedly.app.domain.widget.buildWidgetState
 import dagger.hilt.android.EntryPointAccessors
 import java.time.LocalDate
+import java.time.LocalDateTime
+import kotlinx.coroutines.flow.first
 
 private val SELECTED_DATE_KEY = stringPreferencesKey("selected_date")
 private val PARAM_DATE = ActionParameters.Key<String>("date")
@@ -62,25 +72,31 @@ private val PARAM_COMPLETED = ActionParameters.Key<Boolean>("completed")
 
 class SeedlyWidget : GlanceAppWidget() {
 
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, LARGE))
+    override val sizeMode = SizeMode.Exact
     override val stateDefinition = PreferencesGlanceStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
-        val selectedDateString = prefs[SELECTED_DATE_KEY]
-        val selectedDate = selectedDateString?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        val loaded = loadWidget(context, selectedDate)
+        val source = widgetData(context)
+        val initial = source.first()
         provideContent {
-            WidgetContent(loaded.state, loaded.strings)
+            val data by remember { source }.collectAsState(initial)
+            // Đọc state để vẽ lại khi đổi ngày chọn hoặc khi refreshWidgets() được gọi
+            val selected = currentState<Preferences>()[SELECTED_DATE_KEY]
+                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val state = buildWidgetState(
+                data.habits, data.tasks, LocalDateTime.now(data.zone), data.firstDay, selected
+            )
+            WidgetContent(state, data.strings)
         }
     }
-
-    private companion object {
-        val SMALL = DpSize(110.dp, 110.dp)
-        val MEDIUM = DpSize(250.dp, 150.dp)
-        val LARGE = DpSize(250.dp, 280.dp)
-    }
 }
+
+/** Mở app và chuyển thẳng về tab Home, kể cả khi app đang ở tab khác. */
+internal fun openHome(context: Context): Action = actionStartActivity(
+    Intent(context, MainActivity::class.java)
+        .putExtra(ReminderNotificationManager.EXTRA_OPEN_HOME, true)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+)
 
 class SelectWidgetDateAction : ActionCallback {
     override suspend fun onAction(
@@ -124,7 +140,7 @@ class ToggleActivityAction : ActionCallback {
             val habitId = key.removePrefix("habit:")
             entry.habitRepository().toggleHabitCompletion(habitId, dateString)
         }
-        SeedlyWidget().updateAll(context)
+        refreshWidgets(context)
     }
 }
 
@@ -153,7 +169,8 @@ private object Palette {
 private fun WidgetContent(state: WidgetState, strings: WidgetStrings) {
     val size = LocalSize.current
     val wide = size.width >= 220.dp
-    val tall = size.height >= 240.dp
+    val tall = size.height >= 260.dp
+    val context = LocalContext.current
 
     Column(
         modifier = GlanceModifier
@@ -161,7 +178,7 @@ private fun WidgetContent(state: WidgetState, strings: WidgetStrings) {
             .background(Palette.surface)
             .cornerRadius(24.dp)
             .padding(14.dp)
-            .clickable(actionStartActivity<MainActivity>())
+            .clickable(openHome(context))
     ) {
         when {
             wide && tall -> {
@@ -174,6 +191,13 @@ private fun WidgetContent(state: WidgetState, strings: WidgetStrings) {
                 ItemList(state, strings, GlanceModifier.defaultWeight())
                 Spacer(GlanceModifier.height(6.dp))
                 RecentStrip(state, strings)
+            }
+            wide && size.height >= 170.dp -> {
+                Header(state, strings)
+                Spacer(GlanceModifier.height(6.dp))
+                Progress(state, strings)
+                Spacer(GlanceModifier.height(4.dp))
+                ItemList(state, strings, GlanceModifier.defaultWeight())
             }
             wide -> {
                 Header(state, strings)
@@ -257,21 +281,23 @@ private fun Dot(dot: DotState) {
 
 @Composable
 private fun Progress(state: WidgetState, strings: WidgetStrings) {
-    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            strings.progress(state.doneToday, state.dueToday),
-            modifier = GlanceModifier.defaultWeight(),
-            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.text)
+    Column(GlanceModifier.fillMaxWidth()) {
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                strings.progress(state.doneToday, state.dueToday),
+                modifier = GlanceModifier.defaultWeight(),
+                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.text)
+            )
+            Text("${state.percent}%", style = TextStyle(fontSize = 12.sp, color = Palette.muted))
+        }
+        Spacer(GlanceModifier.height(4.dp))
+        LinearProgressIndicator(
+            progress = state.percent / 100f,
+            modifier = GlanceModifier.fillMaxWidth(),
+            color = Palette.accent,
+            backgroundColor = Palette.track
         )
-        Text("${state.percent}%", style = TextStyle(fontSize = 12.sp, color = Palette.muted))
     }
-    Spacer(GlanceModifier.height(4.dp))
-    LinearProgressIndicator(
-        progress = state.percent / 100f,
-        modifier = GlanceModifier.fillMaxWidth(),
-        color = Palette.accent,
-        backgroundColor = Palette.track
-    )
 }
 
 @Composable
