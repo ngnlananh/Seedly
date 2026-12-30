@@ -6,6 +6,7 @@ import com.seedly.app.data.local.dao.HabitLogDao
 import com.seedly.app.data.local.dao.HabitScheduleDao
 import com.seedly.app.data.local.dao.SyncQueueDao
 import com.seedly.app.data.local.dao.TaskDao
+import com.seedly.app.data.local.dao.XpTransactionDao
 import com.seedly.app.data.local.entity.HabitEntity
 import com.seedly.app.data.local.entity.HabitLogEntity
 import com.seedly.app.data.local.entity.HabitScheduleEntity
@@ -13,8 +14,11 @@ import com.seedly.app.data.local.entity.SyncEntityType
 import com.seedly.app.data.local.entity.SyncOperationEntity
 import com.seedly.app.data.local.entity.SyncOperationType
 import com.seedly.app.data.local.entity.TaskEntity
+import com.seedly.app.data.local.entity.XpTransactionEntity
 import com.seedly.app.data.remote.SyncPayload
 import com.seedly.app.data.remote.SyncRemoteDataSource
+import com.seedly.app.settings.SettingsSyncStore
+import com.seedly.app.settings.SyncedSettings
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -39,9 +43,11 @@ class FirestoreSyncRepository @Inject constructor(
     private val habitLogDao: HabitLogDao,
     private val taskDao: TaskDao,
     private val habitScheduleDao: HabitScheduleDao,
+    private val xpTransactionDao: XpTransactionDao,
     private val syncQueueDao: SyncQueueDao,
     private val remoteDataSource: SyncRemoteDataSource,
-    private val accountOwnerStore: AccountOwnerStore
+    private val accountOwnerStore: AccountOwnerStore,
+    private val settingsSyncStore: SettingsSyncStore
 ) {
     private val syncMutex = Mutex()
     private var syncedUid: String? = null
@@ -93,6 +99,8 @@ class FirestoreSyncRepository @Inject constructor(
         val localLogs = habitLogDao.getAllLogs()
         val localTasks = taskDao.getAllTasks()
         val localSchedules = habitScheduleDao.getAllSchedules()
+        val localXp = xpTransactionDao.getAll()
+        val localSettings = settingsSyncStore.getSettings()
 
         val remoteHabits = remote.habits.filterNot {
             (SyncEntityType.HABIT to it.id) in deleteResolution.suppressedRemoteKeys
@@ -112,18 +120,40 @@ class FirestoreSyncRepository @Inject constructor(
         val logMerge = mergeHabitLogs(localLogs, remoteLogs, mergedHabitIds)
         val taskMerge = mergeTasks(localTasks, remoteTasks)
         val scheduleMerge = mergeSchedules(localSchedules, remoteSchedules)
+        val xpMerge = mergeXpTransactions(localXp, remote.xpTransactions)
+
+        val remoteSettings = remote.settings
+        val settingsToPush = if (
+            localSettings.updatedAt > 0L &&
+            (remoteSettings == null || localSettings.updatedAt > remoteSettings.updatedAt)
+        ) {
+            localSettings
+        } else {
+            null
+        }
+        val settingsToSaveLocally = if (
+            remoteSettings != null && remoteSettings.updatedAt > localSettings.updatedAt
+        ) {
+            remoteSettings
+        } else {
+            null
+        }
 
         val pushPayload = SyncPayload(
             habits = habitMerge.toPushRemotely,
             habitLogs = logMerge.toPushRemotely,
             tasks = taskMerge.toPushRemotely,
-            schedules = scheduleMerge.toPushRemotely
+            schedules = scheduleMerge.toPushRemotely,
+            xpTransactions = xpMerge.toPushRemotely,
+            settings = settingsToPush
         )
 
         if (pushPayload.habits.isNotEmpty() ||
             pushPayload.habitLogs.isNotEmpty() ||
             pushPayload.tasks.isNotEmpty() ||
-            pushPayload.schedules.isNotEmpty()
+            pushPayload.schedules.isNotEmpty() ||
+            pushPayload.xpTransactions.isNotEmpty() ||
+            pushPayload.settings != null
         ) {
             remoteDataSource.pushAll(uid, pushPayload)
         }
@@ -145,6 +175,12 @@ class FirestoreSyncRepository @Inject constructor(
         if (taskMerge.toSaveLocally.isNotEmpty()) {
             taskDao.upsertTasks(taskMerge.toSaveLocally)
         }
+        if (xpMerge.toSaveLocally.isNotEmpty()) {
+            xpTransactionDao.insertAllIfAbsent(xpMerge.toSaveLocally)
+        }
+        settingsToSaveLocally?.let {
+            settingsSyncStore.applyRemoteSettings(it)
+        }
 
         for (op in pendingOps) {
             syncQueueDao.deleteIfNotNewer(op.entityType, op.entityId, op.updatedAt)
@@ -157,6 +193,8 @@ class FirestoreSyncRepository @Inject constructor(
         habitScheduleDao.deleteAllSchedules()
         habitDao.deleteAllHabits()
         taskDao.deleteAllTasks()
+        xpTransactionDao.deleteAll()
+        settingsSyncStore.resetToDefaults()
         syncQueueDao.clear()
     }
 
@@ -332,6 +370,17 @@ class FirestoreSyncRepository @Inject constructor(
             }
         }
 
+        return MergeResult(toPush, toSaveLocally)
+    }
+
+    private fun mergeXpTransactions(
+        local: List<XpTransactionEntity>,
+        remote: List<XpTransactionEntity>
+    ): MergeResult<XpTransactionEntity> {
+        val localIds = local.mapTo(mutableSetOf()) { it.id }
+        val remoteIds = remote.mapTo(mutableSetOf()) { it.id }
+        val toPush = local.filter { it.id !in remoteIds }
+        val toSaveLocally = remote.filter { it.id !in localIds }
         return MergeResult(toPush, toSaveLocally)
     }
 

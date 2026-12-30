@@ -7,6 +7,9 @@ object SyncEntityType {
     const val HABIT_LOG = "HABIT_LOG"
     const val TASK = "TASK"
     const val HABIT_SCHEDULE = "HABIT_SCHEDULE"
+    const val XP_TRANSACTION = "XP_TRANSACTION"
+    const val SETTINGS = "SETTINGS"
+    const val SETTINGS_ID = "app_settings"
 }
 
 object SyncOperationType {

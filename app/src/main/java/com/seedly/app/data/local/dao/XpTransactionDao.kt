@@ -14,6 +14,15 @@ interface XpTransactionDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(transaction: XpTransactionEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIfAbsent(transactions: List<XpTransactionEntity>)
+
+    @Query("SELECT * FROM xp_transactions")
+    suspend fun getAll(): List<XpTransactionEntity>
+
+    @Query("DELETE FROM xp_transactions")
+    suspend fun deleteAll()
+
     @Query(
         "SELECT COALESCE(SUM(amount), 0) FROM xp_transactions " +
             "WHERE source = :source AND date = :date AND status = 'VALID'"

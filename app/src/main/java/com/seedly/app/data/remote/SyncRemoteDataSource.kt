@@ -5,12 +5,16 @@ import com.seedly.app.data.local.entity.HabitLogEntity
 import com.seedly.app.data.local.entity.HabitScheduleEntity
 import com.seedly.app.data.local.entity.SyncOperationEntity
 import com.seedly.app.data.local.entity.TaskEntity
+import com.seedly.app.data.local.entity.XpTransactionEntity
+import com.seedly.app.settings.SyncedSettings
 
 data class SyncPayload(
     val habits: List<HabitEntity> = emptyList(),
     val habitLogs: List<HabitLogEntity> = emptyList(),
     val tasks: List<TaskEntity> = emptyList(),
-    val schedules: List<HabitScheduleEntity> = emptyList()
+    val schedules: List<HabitScheduleEntity> = emptyList(),
+    val xpTransactions: List<XpTransactionEntity> = emptyList(),
+    val settings: SyncedSettings? = null
 )
 
 interface SyncRemoteDataSource {

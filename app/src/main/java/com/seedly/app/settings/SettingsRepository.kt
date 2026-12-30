@@ -3,6 +3,9 @@ package com.seedly.app.settings
 import android.content.Context
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import com.seedly.app.data.local.entity.SyncEntityType
+import com.seedly.app.data.repository.NoOpSyncQueueRecorder
+import com.seedly.app.data.repository.SyncQueueRecorder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.time.DayOfWeek
@@ -10,6 +13,7 @@ import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -42,42 +46,85 @@ private val REMINDER = booleanPreferencesKey("daily_reminder")
 private val REMINDER_AT = intPreferencesKey("reminder_minutes")
 private val STREAK = booleanPreferencesKey("streak_alert")
 private val SOUND = booleanPreferencesKey("sound")
+private val UPDATED_AT = longPreferencesKey("updated_at")
 
-private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
+inline fun <reified T : Enum<T>> String?.toSettingEnum(default: T): T =
     enumValues<T>().firstOrNull { it.name == this } ?: default
 
 private fun Preferences.toSettings() = AppSettings(
-    themeMode = this[THEME].toEnum(ThemeMode.SYSTEM),
-    accent = this[ACCENT].toEnum(Accent.GREEN),
-    language = this[LANGUAGE].toEnum(Language.VI),
+    themeMode = this[THEME].toSettingEnum(ThemeMode.SYSTEM),
+    accent = this[ACCENT].toSettingEnum(Accent.GREEN),
+    language = this[LANGUAGE].toSettingEnum(Language.VI),
     timeZone = this[ZONE] ?: "",
-    firstDay = this[FIRST_DAY].toEnum(DayOfWeek.MONDAY),
+    firstDay = this[FIRST_DAY].toSettingEnum(DayOfWeek.MONDAY),
     dailyReminder = this[REMINDER] ?: false,
     reminderMinutes = this[REMINDER_AT] ?: 8 * 60,
     streakAlert = this[STREAK] ?: false,
     sound = this[SOUND] ?: false
 )
 
+data class SyncedSettings(
+    val settings: AppSettings,
+    val updatedAt: Long
+)
+
+interface SettingsSyncStore {
+    suspend fun getSettings(): SyncedSettings
+    suspend fun applyRemoteSettings(synced: SyncedSettings)
+    suspend fun resetToDefaults()
+}
+
 @Singleton
 class SettingsRepository @Inject constructor(
-    @ApplicationContext private val context: Context
-) {
+    @ApplicationContext private val context: Context,
+    private val syncQueueRecorder: SyncQueueRecorder
+) : SettingsSyncStore {
+
     val settings = context.themeDataStore.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { it.toSettings() }
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
+        val now = System.currentTimeMillis()
         context.themeDataStore.edit { p ->
             val s = transform(p.toSettings())
-            p[THEME] = s.themeMode.name
-            p[ACCENT] = s.accent.name
-            p[LANGUAGE] = s.language.name
-            p[ZONE] = s.timeZone
-            p[FIRST_DAY] = s.firstDay.name
-            p[REMINDER] = s.dailyReminder
-            p[REMINDER_AT] = s.reminderMinutes
-            p[STREAK] = s.streakAlert
-            p[SOUND] = s.sound
+            writeSettings(p, s, now)
         }
+        syncQueueRecorder.recordUpsert(SyncEntityType.SETTINGS, SyncEntityType.SETTINGS_ID, now)
+    }
+
+    override suspend fun getSettings(): SyncedSettings {
+        val prefs = context.themeDataStore.data
+            .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+            .first()
+        return SyncedSettings(
+            settings = prefs.toSettings(),
+            updatedAt = prefs[UPDATED_AT] ?: 0L
+        )
+    }
+
+    override suspend fun applyRemoteSettings(synced: SyncedSettings) {
+        context.themeDataStore.edit { p ->
+            writeSettings(p, synced.settings, synced.updatedAt)
+        }
+    }
+
+    override suspend fun resetToDefaults() {
+        context.themeDataStore.edit { p ->
+            p.clear()
+        }
+    }
+
+    private fun writeSettings(p: MutablePreferences, s: AppSettings, updatedAt: Long) {
+        p[THEME] = s.themeMode.name
+        p[ACCENT] = s.accent.name
+        p[LANGUAGE] = s.language.name
+        p[ZONE] = s.timeZone
+        p[FIRST_DAY] = s.firstDay.name
+        p[REMINDER] = s.dailyReminder
+        p[REMINDER_AT] = s.reminderMinutes
+        p[STREAK] = s.streakAlert
+        p[SOUND] = s.sound
+        p[UPDATED_AT] = updatedAt
     }
 }
