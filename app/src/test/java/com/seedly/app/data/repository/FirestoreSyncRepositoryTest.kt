@@ -68,23 +68,32 @@ class FirestoreSyncRepositoryTest {
                 ).values.toList()
             val mergedSettings = payload.settings ?: current.settings
 
+            val pushedHabitIds = payload.habits.mapTo(mutableSetOf()) { it.id }
+            val pushedLogIds = payload.habitLogs.mapTo(mutableSetOf()) { it.id }
+            val pushedTaskIds = payload.tasks.mapTo(mutableSetOf()) { it.id }
+            val pushedScheduleKeys = payload.schedules.mapTo(mutableSetOf()) { "${it.habitId}_${it.effectiveFrom}" }
+
             store[uid] = SyncPayload(
                 habits = mergedHabits,
                 habitLogs = mergedLogs,
                 tasks = mergedTasks,
                 schedules = mergedSchedules,
                 xpTransactions = mergedXp,
-                settings = mergedSettings
+                settings = mergedSettings,
+                deletedHabits = current.deletedHabits - pushedHabitIds,
+                deletedHabitLogs = current.deletedHabitLogs - pushedLogIds,
+                deletedTasks = current.deletedTasks - pushedTaskIds,
+                deletedSchedules = current.deletedSchedules - pushedScheduleKeys
             )
         }
 
         override suspend fun deleteAll(uid: String, deletes: List<SyncOperationEntity>) {
             deleteCalls++
-            val current = store[uid] ?: return
-            val habitDeletes = deletes.filter { it.entityType == SyncEntityType.HABIT }.map { it.entityId }.toSet()
-            val logDeletes = deletes.filter { it.entityType == SyncEntityType.HABIT_LOG }.map { it.entityId }.toSet()
-            val taskDeletes = deletes.filter { it.entityType == SyncEntityType.TASK }.map { it.entityId }.toSet()
-            val scheduleDeletes = deletes.filter { it.entityType == SyncEntityType.HABIT_SCHEDULE }.map { it.entityId }.toSet()
+            val current = store[uid] ?: SyncPayload()
+            val habitDeletes = deletes.filter { it.entityType == SyncEntityType.HABIT }.associate { it.entityId to it.updatedAt }
+            val logDeletes = deletes.filter { it.entityType == SyncEntityType.HABIT_LOG }.associate { it.entityId to it.updatedAt }
+            val taskDeletes = deletes.filter { it.entityType == SyncEntityType.TASK }.associate { it.entityId to it.updatedAt }
+            val scheduleDeletes = deletes.filter { it.entityType == SyncEntityType.HABIT_SCHEDULE }.associate { it.entityId to it.updatedAt }
 
             store[uid] = SyncPayload(
                 habits = current.habits.filterNot { it.id in habitDeletes },
@@ -92,7 +101,11 @@ class FirestoreSyncRepositoryTest {
                 tasks = current.tasks.filterNot { it.id in taskDeletes },
                 schedules = current.schedules.filterNot { "${it.habitId}_${it.effectiveFrom}" in scheduleDeletes },
                 xpTransactions = current.xpTransactions,
-                settings = current.settings
+                settings = current.settings,
+                deletedHabits = current.deletedHabits + habitDeletes,
+                deletedHabitLogs = current.deletedHabitLogs + logDeletes,
+                deletedTasks = current.deletedTasks + taskDeletes,
+                deletedSchedules = current.deletedSchedules + scheduleDeletes
             )
         }
     }
@@ -474,5 +487,163 @@ class FirestoreSyncRepositoryTest {
         assertEquals(2, remote.getStored("user-123").xpTransactions.size)
         assertEquals(Accent.PURPLE, device.settingsStore.getSettings().settings.accent)
         assertEquals(Accent.PURPLE, remote.getStored("user-123").settings?.settings?.accent)
+    }
+
+    @Test
+    fun deletedItemOnDeviceAIsRemovedFromDeviceBAndNotResurrected() = runBlocking {
+        val remote = FakeSyncRemoteDataSource()
+        val deviceA = createDevice(remote, initialOwnerUid = "user-123")
+        val deviceB = createDevice(remote, initialOwnerUid = "user-123")
+
+        val habit = HabitEntity(id = "h-1", title = "Read", updatedAt = 1_000L, isSynced = false)
+        val log = HabitLogEntity(id = "h-1_2026-12-30", habitId = "h-1", date = "2026-12-30", updatedAt = 1_000L, isSynced = false)
+        val schedule = HabitScheduleEntity(habitId = "h-1", effectiveFrom = 20_000L, weekdays = "1,2,3", updatedAt = 1_000L)
+        val task = TaskEntity(
+            id = "t-1",
+            title = "Pay bill",
+            dueDay = 20_000L,
+            dueTimeMinutes = null,
+            priority = 0,
+            reminderTimeMinutes = null,
+            isCompleted = false,
+            createdAt = 1_000L,
+            updatedAt = 1_000L
+        )
+
+        deviceA.habitDao.upsertHabit(habit)
+        deviceA.logDao.upsertLog(log)
+        deviceA.scheduleDao.upsert(schedule)
+        deviceA.taskDao.insertTask(task)
+        deviceA.syncRepo.syncNow("user-123")
+
+        // Device B pulls initial state
+        deviceB.syncRepo.syncNow("user-123")
+        assertEquals(1, deviceB.habitDao.getAllHabits().size)
+        assertEquals(1, deviceB.taskDao.getAllTasks().size)
+
+        // Device B also logs another completion offline before knowing Device A deleted the habit
+        deviceB.logDao.upsertLog(
+            HabitLogEntity(id = "h-1_2026-12-31", habitId = "h-1", date = "2026-12-31", updatedAt = 1_500L, isSynced = false)
+        )
+        deviceB.syncRecorder.recordUpsert(SyncEntityType.HABIT_LOG, "h-1_2026-12-31", 1_500L)
+
+        // Device A deletes everything at t = 2000 and syncs
+        deviceA.habitDao.deleteHabitById("h-1")
+        deviceA.scheduleDao.deleteFor("h-1")
+        deviceA.taskDao.deleteTask("t-1")
+        deviceA.syncRecorder.recordDelete(SyncEntityType.HABIT, "h-1", deletedAt = 2_000L)
+        deviceA.syncRecorder.recordDelete(SyncEntityType.HABIT_LOG, "h-1_2026-12-30", deletedAt = 2_000L)
+        deviceA.syncRecorder.recordDelete(SyncEntityType.HABIT_SCHEDULE, "h-1_20000", deletedAt = 2_000L)
+        deviceA.syncRecorder.recordDelete(SyncEntityType.TASK, "t-1", deletedAt = 2_000L)
+        deviceA.syncRepo.syncNow("user-123")
+
+        assertTrue(remote.getStored("user-123").habits.isEmpty())
+        assertTrue(remote.getStored("user-123").tasks.isEmpty())
+
+        // Device B syncs with stale local data: must NOT push deleted items back to Firestore
+        val pushesBefore = remote.pushCalls
+        deviceB.syncRepo.syncNow("user-123")
+
+        assertEquals(pushesBefore, remote.pushCalls)
+        assertTrue(remote.getStored("user-123").habits.isEmpty())
+        assertTrue(remote.getStored("user-123").habitLogs.isEmpty())
+        assertTrue(remote.getStored("user-123").schedules.isEmpty())
+        assertTrue(remote.getStored("user-123").tasks.isEmpty())
+
+        assertTrue(deviceB.habitDao.getAllHabits().isEmpty())
+        assertTrue(deviceB.logDao.getAllLogs().isEmpty())
+        assertTrue(deviceB.scheduleDao.getAllSchedules().isEmpty())
+        assertTrue(deviceB.taskDao.getAllTasks().isEmpty())
+        assertTrue(deviceB.syncQueueDao.getAll().isEmpty())
+    }
+
+    @Test
+    fun tombstoneFollowsLastWriteWinsAgainstOfflineLocalEdits() = runBlocking {
+        val remote = FakeSyncRemoteDataSource()
+        val deviceA = createDevice(remote, initialOwnerUid = "user-123")
+        val deviceB = createDevice(remote, initialOwnerUid = "user-123")
+
+        val olderEditTask = TaskEntity(
+            id = "t-older-edit",
+            title = "Initial 1",
+            dueDay = 20_000L,
+            dueTimeMinutes = null,
+            priority = 0,
+            reminderTimeMinutes = null,
+            isCompleted = false,
+            createdAt = 1_000L,
+            updatedAt = 1_000L
+        )
+        val newerEditTask = TaskEntity(
+            id = "t-newer-edit",
+            title = "Initial 2",
+            dueDay = 20_000L,
+            dueTimeMinutes = null,
+            priority = 0,
+            reminderTimeMinutes = null,
+            isCompleted = false,
+            createdAt = 1_000L,
+            updatedAt = 1_000L
+        )
+
+        deviceA.taskDao.insertTask(olderEditTask)
+        deviceA.taskDao.insertTask(newerEditTask)
+        deviceA.syncRepo.syncNow("user-123")
+        deviceB.syncRepo.syncNow("user-123")
+
+        // Device A deletes both at t = 2000 and syncs
+        deviceA.taskDao.deleteTask("t-older-edit")
+        deviceA.taskDao.deleteTask("t-newer-edit")
+        deviceA.syncRecorder.recordDelete(SyncEntityType.TASK, "t-older-edit", deletedAt = 2_000L)
+        deviceA.syncRecorder.recordDelete(SyncEntityType.TASK, "t-newer-edit", deletedAt = 2_000L)
+        deviceA.syncRepo.syncNow("user-123")
+
+        // Device B edited t-older-edit BEFORE delete (1500) and t-newer-edit AFTER delete (3000)
+        deviceB.taskDao.updateTask("t-older-edit", "Edited before delete", 20_000L, null, 0, null, updatedAt = 1_500L)
+        deviceB.syncRecorder.recordUpsert(SyncEntityType.TASK, "t-older-edit", 1_500L)
+        deviceB.taskDao.updateTask("t-newer-edit", "Edited after delete", 20_000L, null, 1, null, updatedAt = 3_000L)
+        deviceB.syncRecorder.recordUpsert(SyncEntityType.TASK, "t-newer-edit", 3_000L)
+
+        deviceB.syncRepo.syncNow("user-123")
+
+        val localB = deviceB.taskDao.getAllTasks().associateBy { it.id }
+        val cloud = remote.getStored("user-123")
+        val cloudTasks = cloud.tasks.associateBy { it.id }
+
+        assertNull(localB["t-older-edit"])
+        assertNull(cloudTasks["t-older-edit"])
+        assertEquals("Edited after delete", localB["t-newer-edit"]?.title)
+        assertEquals("Edited after delete", cloudTasks["t-newer-edit"]?.title)
+        assertNull(cloud.deletedTasks["t-newer-edit"])
+
+        // Device A syncs and receives the resurrected newer edit while keeping t-older-edit deleted
+        deviceA.syncRepo.syncNow("user-123")
+        val localA = deviceA.taskDao.getAllTasks().associateBy { it.id }
+        assertNull(localA["t-older-edit"])
+        assertEquals("Edited after delete", localA["t-newer-edit"]?.title)
+    }
+
+    @Test
+    fun deletedHabitLogOnDeviceAIsRemovedFromDeviceB() = runBlocking {
+        val remote = FakeSyncRemoteDataSource()
+        val deviceA = createDevice(remote, initialOwnerUid = "user-123")
+        val deviceB = createDevice(remote, initialOwnerUid = "user-123")
+
+        deviceA.habitDao.upsertHabit(HabitEntity(id = "h-1", title = "Run", updatedAt = 1_000L, isSynced = false))
+        deviceA.logDao.upsertLog(HabitLogEntity(id = "h-1_2026-12-30", habitId = "h-1", date = "2026-12-30", updatedAt = 1_000L, isSynced = false))
+        deviceA.syncRepo.syncNow("user-123")
+        deviceB.syncRepo.syncNow("user-123")
+
+        // Device A deletes only the habit log at t = 2000
+        deviceA.logDao.deleteLogByHabitAndDate("h-1", "2026-12-30")
+        deviceA.syncRecorder.recordDelete(SyncEntityType.HABIT_LOG, "h-1_2026-12-30", deletedAt = 2_000L)
+        deviceA.syncRepo.syncNow("user-123")
+
+        // Device B syncs: habit remains, deleted log is removed locally and not pushed back
+        deviceB.syncRepo.syncNow("user-123")
+
+        assertEquals(1, deviceB.habitDao.getAllHabits().size)
+        assertTrue(deviceB.logDao.getAllLogs().isEmpty())
+        assertTrue(remote.getStored("user-123").habitLogs.isEmpty())
     }
 }

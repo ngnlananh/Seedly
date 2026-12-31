@@ -202,6 +202,10 @@ internal class FakeHabitLogDao : HabitLogDao {
         logs.value = logs.value.filterNot { it.id == log.id }
     }
 
+    override suspend fun deleteLogById(id: String) {
+        logs.value = logs.value.filterNot { it.id == id }
+    }
+
     override suspend fun deleteLogByHabitAndDate(habitId: String, date: String) {
         logs.value = logs.value.filterNot { it.habitId == habitId && it.date == date }
     }
@@ -251,6 +255,12 @@ internal class FakeHabitScheduleDao : com.seedly.app.data.local.dao.HabitSchedul
 
     override suspend fun upsertSchedules(schedules: List<com.seedly.app.data.local.entity.HabitScheduleEntity>) {
         schedules.forEach { upsert(it) }
+    }
+
+    override suspend fun deleteSchedule(habitId: String, effectiveFrom: Long) {
+        schedules.value = schedules.value.filterNot {
+            it.habitId == habitId && it.effectiveFrom == effectiveFrom
+        }
     }
 
     override suspend fun deleteFor(habitId: String) {

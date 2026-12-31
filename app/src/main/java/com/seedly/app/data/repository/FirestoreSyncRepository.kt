@@ -103,23 +103,31 @@ class FirestoreSyncRepository @Inject constructor(
         val localSettings = settingsSyncStore.getSettings()
 
         val remoteHabits = remote.habits.filterNot {
-            (SyncEntityType.HABIT to it.id) in deleteResolution.suppressedRemoteKeys
+            (SyncEntityType.HABIT to it.id) in deleteResolution.suppressedRemoteKeys ||
+                isShadowedByTombstone(it.updatedAt, remote.deletedHabits[it.id])
         }
         val remoteLogs = remote.habitLogs.filterNot {
-            (SyncEntityType.HABIT_LOG to it.id) in deleteResolution.suppressedRemoteKeys
+            (SyncEntityType.HABIT_LOG to it.id) in deleteResolution.suppressedRemoteKeys ||
+                isShadowedByTombstone(it.updatedAt, remote.deletedHabitLogs[it.id])
         }
         val remoteTasks = remote.tasks.filterNot {
-            (SyncEntityType.TASK to it.id) in deleteResolution.suppressedRemoteKeys
+            (SyncEntityType.TASK to it.id) in deleteResolution.suppressedRemoteKeys ||
+                isShadowedByTombstone(it.updatedAt, remote.deletedTasks[it.id])
         }
         val remoteSchedules = remote.schedules.filterNot {
-            (SyncEntityType.HABIT_SCHEDULE to scheduleKey(it)) in deleteResolution.suppressedRemoteKeys
+            val key = scheduleKey(it)
+            (SyncEntityType.HABIT_SCHEDULE to key) in deleteResolution.suppressedRemoteKeys ||
+                isShadowedByTombstone(it.updatedAt, remote.deletedSchedules[key])
         }
 
-        val habitMerge = mergeHabits(localHabits, remoteHabits)
-        val mergedHabitIds = (localHabits.map { it.id } + habitMerge.toSaveLocally.map { it.id }).toSet()
-        val logMerge = mergeHabitLogs(localLogs, remoteLogs, mergedHabitIds)
-        val taskMerge = mergeTasks(localTasks, remoteTasks)
-        val scheduleMerge = mergeSchedules(localSchedules, remoteSchedules)
+        val habitMerge = mergeHabits(localHabits, remoteHabits, remote.deletedHabits)
+        val deletedHabitIds = habitMerge.toDeleteLocally.mapTo(mutableSetOf()) { it.id }
+        val survivingHabitIds = (
+            localHabits.map { it.id } - deletedHabitIds + habitMerge.toSaveLocally.map { it.id }
+            ).toSet()
+        val logMerge = mergeHabitLogs(localLogs, remoteLogs, remote.deletedHabitLogs, survivingHabitIds)
+        val taskMerge = mergeTasks(localTasks, remoteTasks, remote.deletedTasks)
+        val scheduleMerge = mergeSchedules(localSchedules, remoteSchedules, remote.deletedSchedules, survivingHabitIds)
         val xpMerge = mergeXpTransactions(localXp, remote.xpTransactions)
 
         val remoteSettings = remote.settings
@@ -160,6 +168,24 @@ class FirestoreSyncRepository @Inject constructor(
 
         if (deleteResolution.remoteDeletes.isNotEmpty()) {
             remoteDataSource.deleteAll(uid, deleteResolution.remoteDeletes)
+        }
+
+        if (logMerge.toDeleteLocally.isNotEmpty()) {
+            logMerge.toDeleteLocally.forEach { habitLogDao.deleteLogById(it.id) }
+        }
+        if (scheduleMerge.toDeleteLocally.isNotEmpty()) {
+            scheduleMerge.toDeleteLocally.forEach {
+                habitScheduleDao.deleteSchedule(it.habitId, it.effectiveFrom)
+            }
+        }
+        if (habitMerge.toDeleteLocally.isNotEmpty()) {
+            habitMerge.toDeleteLocally.forEach {
+                habitScheduleDao.deleteFor(it.id)
+                habitDao.deleteHabitById(it.id)
+            }
+        }
+        if (taskMerge.toDeleteLocally.isNotEmpty()) {
+            taskMerge.toDeleteLocally.forEach { taskDao.deleteTask(it.id) }
         }
 
         // Insert parent habits before habitLogs to satisfy the foreign key constraint.
@@ -224,6 +250,13 @@ class FirestoreSyncRepository @Inject constructor(
                 SyncEntityType.HABIT_SCHEDULE -> remoteScheduleUpdated[op.entityId]
                 else -> null
             }
+            val remoteDeletedAt = when (op.entityType) {
+                SyncEntityType.HABIT -> remote.deletedHabits[op.entityId]
+                SyncEntityType.HABIT_LOG -> remote.deletedHabitLogs[op.entityId]
+                SyncEntityType.TASK -> remote.deletedTasks[op.entityId]
+                SyncEntityType.HABIT_SCHEDULE -> remote.deletedSchedules[op.entityId]
+                else -> null
+            }
 
             if (remoteUpdatedAt != null && remoteUpdatedAt > op.updatedAt) {
                 // Last-Write-Wins: remote was modified after local deleted it -> keep remote.
@@ -231,7 +264,8 @@ class FirestoreSyncRepository @Inject constructor(
             }
 
             suppressed.add(op.entityType to op.entityId)
-            if (remoteUpdatedAt != null) {
+            val hasNewerOrEqualRemoteTombstone = remoteDeletedAt != null && remoteDeletedAt >= op.updatedAt
+            if (!hasNewerOrEqualRemoteTombstone) {
                 remoteDeletes.add(op)
             }
         }
@@ -239,45 +273,87 @@ class FirestoreSyncRepository @Inject constructor(
         return DeleteResolution(remoteDeletes, suppressed)
     }
 
+    private fun isShadowedByTombstone(updatedAt: Long, deletedAt: Long?): Boolean =
+        deletedAt != null && deletedAt >= updatedAt
+
     private data class MergeResult<T>(
         val toPushRemotely: List<T>,
-        val toSaveLocally: List<T>
+        val toSaveLocally: List<T>,
+        val toDeleteLocally: List<T> = emptyList()
     )
 
-    private fun mergeHabits(
-        local: List<HabitEntity>,
-        remote: List<HabitEntity>
-    ): MergeResult<HabitEntity> {
-        val localById = local.associateBy { it.id }
-        val remoteById = remote.associateBy { it.id }
-        val toPush = mutableListOf<HabitEntity>()
-        val toSaveLocally = mutableListOf<HabitEntity>()
+    private inline fun <T> mergeById(
+        local: List<T>,
+        remote: List<T>,
+        deletedRemoteAt: Map<String, Long>,
+        idOf: (T) -> String,
+        updatedAtOf: (T) -> Long,
+        isSyncedOf: (T) -> Boolean,
+        markSynced: (T) -> T
+    ): MergeResult<T> {
+        val localById = local.associateBy(idOf)
+        val remoteById = remote.associateBy(idOf)
+        val toPush = mutableListOf<T>()
+        val toSaveLocally = mutableListOf<T>()
+        val toDeleteLocally = mutableListOf<T>()
 
         for (localItem in local) {
-            val remoteItem = remoteById[localItem.id]
-            if (remoteItem == null || localItem.updatedAt > remoteItem.updatedAt) {
-                toPush.add(localItem.copy(isSynced = true))
-                if (!localItem.isSynced) {
-                    toSaveLocally.add(localItem.copy(isSynced = true))
+            val id = idOf(localItem)
+            val localUpdatedAt = updatedAtOf(localItem)
+            val deletedAt = deletedRemoteAt[id]
+            val remoteItem = remoteById[id]
+
+            if (deletedAt != null && (remoteItem == null || deletedAt >= updatedAtOf(remoteItem))) {
+                if (localUpdatedAt > deletedAt) {
+                    toPush.add(markSynced(localItem))
+                    if (!isSyncedOf(localItem)) {
+                        toSaveLocally.add(markSynced(localItem))
+                    }
+                } else {
+                    toDeleteLocally.add(localItem)
+                }
+                continue
+            }
+
+            if (remoteItem == null || localUpdatedAt > updatedAtOf(remoteItem)) {
+                toPush.add(markSynced(localItem))
+                if (!isSyncedOf(localItem)) {
+                    toSaveLocally.add(markSynced(localItem))
                 }
             }
         }
 
         for (remoteItem in remote) {
-            val localItem = localById[remoteItem.id]
-            if (localItem == null || remoteItem.updatedAt > localItem.updatedAt) {
-                toSaveLocally.add(remoteItem.copy(isSynced = true))
-            } else if (remoteItem.updatedAt == localItem.updatedAt && !localItem.isSynced) {
-                toSaveLocally.add(localItem.copy(isSynced = true))
+            val localItem = localById[idOf(remoteItem)]
+            val remoteUpdatedAt = updatedAtOf(remoteItem)
+            if (localItem == null || remoteUpdatedAt > updatedAtOf(localItem)) {
+                toSaveLocally.add(markSynced(remoteItem))
+            } else if (remoteUpdatedAt == updatedAtOf(localItem) && !isSyncedOf(localItem)) {
+                toSaveLocally.add(markSynced(localItem))
             }
         }
 
-        return MergeResult(toPush, toSaveLocally)
+        return MergeResult(toPush, toSaveLocally, toDeleteLocally)
     }
+
+    private fun mergeHabits(
+        local: List<HabitEntity>,
+        remote: List<HabitEntity>,
+        deletedRemoteAt: Map<String, Long>
+    ): MergeResult<HabitEntity> = mergeById(
+        local = local,
+        remote = remote,
+        deletedRemoteAt = deletedRemoteAt,
+        idOf = { it.id },
+        updatedAtOf = { it.updatedAt },
+        isSyncedOf = { it.isSynced },
+        markSynced = { it.copy(isSynced = true) }
+    )
 
     private fun mergeHabitLogs(
         local: List<HabitLogEntity>,
         remote: List<HabitLogEntity>,
+        deletedRemoteAt: Map<String, Long>,
         validHabitIds: Set<String>
     ): MergeResult<HabitLogEntity> {
         val localById = local.associateBy { it.id }
@@ -287,10 +363,30 @@ class FirestoreSyncRepository @Inject constructor(
 
         val toPush = mutableListOf<HabitLogEntity>()
         val toSaveLocally = mutableListOf<HabitLogEntity>()
+        val toDeleteLocally = mutableListOf<HabitLogEntity>()
 
         for (localItem in local) {
+            if (localItem.habitId !in validHabitIds) {
+                toDeleteLocally.add(localItem)
+                continue
+            }
             val remoteItem = remoteById[localItem.id]
                 ?: remoteByHabitAndDate[localItem.habitId to localItem.date]
+            val deletedAt = deletedRemoteAt[localItem.id]
+                ?: deletedRemoteAt["${localItem.habitId}_${localItem.date}"]
+
+            if (deletedAt != null && (remoteItem == null || deletedAt >= remoteItem.updatedAt)) {
+                if (localItem.updatedAt > deletedAt) {
+                    toPush.add(localItem.copy(isSynced = true))
+                    if (!localItem.isSynced) {
+                        toSaveLocally.add(localItem.copy(isSynced = true))
+                    }
+                } else {
+                    toDeleteLocally.add(localItem)
+                }
+                continue
+            }
+
             if (remoteItem == null || localItem.updatedAt > remoteItem.updatedAt) {
                 toPush.add(localItem.copy(isSynced = true))
                 if (!localItem.isSynced) {
@@ -313,64 +409,67 @@ class FirestoreSyncRepository @Inject constructor(
             }
         }
 
-        return MergeResult(toPush, toSaveLocally)
+        return MergeResult(toPush, toSaveLocally, toDeleteLocally)
     }
 
     private fun mergeTasks(
         local: List<TaskEntity>,
-        remote: List<TaskEntity>
-    ): MergeResult<TaskEntity> {
-        val localById = local.associateBy { it.id }
-        val remoteById = remote.associateBy { it.id }
-        val toPush = mutableListOf<TaskEntity>()
-        val toSaveLocally = mutableListOf<TaskEntity>()
-
-        for (localItem in local) {
-            val remoteItem = remoteById[localItem.id]
-            if (remoteItem == null || localItem.updatedAt > remoteItem.updatedAt) {
-                toPush.add(localItem.copy(isSynced = true))
-                if (!localItem.isSynced) {
-                    toSaveLocally.add(localItem.copy(isSynced = true))
-                }
-            }
-        }
-
-        for (remoteItem in remote) {
-            val localItem = localById[remoteItem.id]
-            if (localItem == null || remoteItem.updatedAt > localItem.updatedAt) {
-                toSaveLocally.add(remoteItem.copy(isSynced = true))
-            } else if (remoteItem.updatedAt == localItem.updatedAt && !localItem.isSynced) {
-                toSaveLocally.add(localItem.copy(isSynced = true))
-            }
-        }
-
-        return MergeResult(toPush, toSaveLocally)
-    }
+        remote: List<TaskEntity>,
+        deletedRemoteAt: Map<String, Long>
+    ): MergeResult<TaskEntity> = mergeById(
+        local = local,
+        remote = remote,
+        deletedRemoteAt = deletedRemoteAt,
+        idOf = { it.id },
+        updatedAtOf = { it.updatedAt },
+        isSyncedOf = { it.isSynced },
+        markSynced = { it.copy(isSynced = true) }
+    )
 
     private fun mergeSchedules(
         local: List<HabitScheduleEntity>,
-        remote: List<HabitScheduleEntity>
+        remote: List<HabitScheduleEntity>,
+        deletedRemoteAt: Map<String, Long>,
+        validHabitIds: Set<String>
     ): MergeResult<HabitScheduleEntity> {
         val localByKey = local.associateBy { scheduleKey(it) }
         val remoteByKey = remote.associateBy { scheduleKey(it) }
         val toPush = mutableListOf<HabitScheduleEntity>()
         val toSaveLocally = mutableListOf<HabitScheduleEntity>()
+        val toDeleteLocally = mutableListOf<HabitScheduleEntity>()
 
         for (localItem in local) {
-            val remoteItem = remoteByKey[scheduleKey(localItem)]
+            if (localItem.habitId !in validHabitIds) {
+                toDeleteLocally.add(localItem)
+                continue
+            }
+            val key = scheduleKey(localItem)
+            val remoteItem = remoteByKey[key]
+            val deletedAt = deletedRemoteAt[key]
+
+            if (deletedAt != null && (remoteItem == null || deletedAt >= remoteItem.updatedAt)) {
+                if (localItem.updatedAt > deletedAt) {
+                    toPush.add(localItem)
+                } else {
+                    toDeleteLocally.add(localItem)
+                }
+                continue
+            }
+
             if (remoteItem == null || localItem.updatedAt > remoteItem.updatedAt) {
                 toPush.add(localItem)
             }
         }
 
         for (remoteItem in remote) {
+            if (remoteItem.habitId !in validHabitIds) continue
             val localItem = localByKey[scheduleKey(remoteItem)]
             if (localItem == null || remoteItem.updatedAt > localItem.updatedAt) {
                 toSaveLocally.add(remoteItem)
             }
         }
 
-        return MergeResult(toPush, toSaveLocally)
+        return MergeResult(toPush, toSaveLocally, toDeleteLocally)
     }
 
     private fun mergeXpTransactions(
