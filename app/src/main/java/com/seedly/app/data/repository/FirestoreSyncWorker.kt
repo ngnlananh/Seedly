@@ -9,6 +9,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.seedly.app.domain.repository.AuthRepository
+import com.seedly.app.widget.WidgetSync
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -36,6 +37,7 @@ class FirestoreSyncWorker(
 
         return try {
             entryPoint.syncRepository().syncNow(uid)
+            WidgetSync.refresh(applicationContext)
             Result.success()
         } catch (e: CancellationException) {
             throw e

@@ -20,7 +20,12 @@ import com.seedly.app.settings.AppSettingsTheme
 import com.seedly.app.settings.SettingsViewModel
 import com.seedly.app.settings.isDark
 import com.seedly.app.ui.navigation.SeedlyNavGraph
+import com.seedly.app.widget.ACTION_OPEN_HOME
 import dagger.hilt.android.AndroidEntryPoint
+
+internal fun shouldOpenHome(intent: Intent?): Boolean =
+    intent?.action == ACTION_OPEN_HOME ||
+        intent?.getBooleanExtra(ReminderNotificationManager.EXTRA_OPEN_HOME, false) == true
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -29,7 +34,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent?.getBooleanExtra(ReminderNotificationManager.EXTRA_OPEN_HOME, false) == true) {
+        if (savedInstanceState == null && shouldOpenHome(intent)) {
             openHomeSignal++
         }
         setContent {
@@ -54,7 +59,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(ReminderNotificationManager.EXTRA_OPEN_HOME, false)) {
+        if (shouldOpenHome(intent)) {
             openHomeSignal++
         }
     }
