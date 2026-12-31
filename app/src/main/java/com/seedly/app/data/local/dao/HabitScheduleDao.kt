@@ -25,6 +25,9 @@ abstract class HabitScheduleDao {
     @Upsert
     abstract suspend fun upsertSchedules(schedules: List<HabitScheduleEntity>)
 
+    @Query("DELETE FROM habit_schedules WHERE habitId = :habitId AND effectiveFrom = :effectiveFrom")
+    abstract suspend fun deleteSchedule(habitId: String, effectiveFrom: Long)
+
     @Query("DELETE FROM habit_schedules WHERE habitId = :habitId")
     abstract suspend fun deleteFor(habitId: String)
 

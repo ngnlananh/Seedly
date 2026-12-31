@@ -26,6 +26,9 @@ interface HabitLogDao {
     @Delete
     suspend fun deleteLog(log: HabitLogEntity)
 
+    @Query("DELETE FROM habit_logs WHERE id = :id")
+    suspend fun deleteLogById(id: String)
+
     @Query("DELETE FROM habit_logs WHERE habitId = :habitId AND date = :date")
     suspend fun deleteLogByHabitAndDate(habitId: String, date: String)
 

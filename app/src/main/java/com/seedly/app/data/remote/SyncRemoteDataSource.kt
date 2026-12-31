@@ -14,7 +14,11 @@ data class SyncPayload(
     val tasks: List<TaskEntity> = emptyList(),
     val schedules: List<HabitScheduleEntity> = emptyList(),
     val xpTransactions: List<XpTransactionEntity> = emptyList(),
-    val settings: SyncedSettings? = null
+    val settings: SyncedSettings? = null,
+    val deletedHabits: Map<String, Long> = emptyMap(),
+    val deletedHabitLogs: Map<String, Long> = emptyMap(),
+    val deletedTasks: Map<String, Long> = emptyMap(),
+    val deletedSchedules: Map<String, Long> = emptyMap()
 )
 
 interface SyncRemoteDataSource {

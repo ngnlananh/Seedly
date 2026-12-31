@@ -39,13 +39,27 @@ class FirestoreSyncDataSource @Inject constructor(
         val xpDeferred = async { userDoc.collection(COLLECTION_XP_TRANSACTIONS).get().await() }
         val settingsDeferred = async { userDoc.collection(COLLECTION_SETTINGS).document(DOC_APP_SETTINGS).get().await() }
 
+        val habitDocs = habitsDeferred.await().documents
+        val logDocs = logsDeferred.await().documents
+        val taskDocs = tasksDeferred.await().documents
+        val scheduleDocs = schedulesDeferred.await().documents
+
+        val (deletedHabits, habits) = partitionDeleted(habitDocs) { it.toHabitEntity() }
+        val (deletedHabitLogs, habitLogs) = partitionDeleted(logDocs) { it.toHabitLogEntity() }
+        val (deletedTasks, tasks) = partitionDeleted(taskDocs) { it.toTaskEntity() }
+        val (deletedSchedules, schedules) = partitionDeleted(scheduleDocs) { it.toHabitScheduleEntity() }
+
         SyncPayload(
-            habits = habitsDeferred.await().documents.mapNotNull { it.toHabitEntity() },
-            habitLogs = logsDeferred.await().documents.mapNotNull { it.toHabitLogEntity() },
-            tasks = tasksDeferred.await().documents.mapNotNull { it.toTaskEntity() },
-            schedules = schedulesDeferred.await().documents.mapNotNull { it.toHabitScheduleEntity() },
+            habits = habits,
+            habitLogs = habitLogs,
+            tasks = tasks,
+            schedules = schedules,
             xpTransactions = xpDeferred.await().documents.mapNotNull { it.toXpTransactionEntity() },
-            settings = settingsDeferred.await().toSyncedSettings()
+            settings = settingsDeferred.await().toSyncedSettings(),
+            deletedHabits = deletedHabits,
+            deletedHabitLogs = deletedHabitLogs,
+            deletedTasks = deletedTasks,
+            deletedSchedules = deletedSchedules
         )
     }
 
@@ -87,7 +101,7 @@ class FirestoreSyncDataSource @Inject constructor(
     override suspend fun deleteAll(uid: String, deletes: List<SyncOperationEntity>) {
         if (deletes.isEmpty()) return
         val userDoc = firestore.collection(COLLECTION_USERS).document(uid)
-        val refs = deletes.mapNotNull { op ->
+        val tombstones = deletes.mapNotNull { op ->
             val collection = when (op.entityType) {
                 SyncEntityType.HABIT -> COLLECTION_HABITS
                 SyncEntityType.HABIT_LOG -> COLLECTION_HABIT_LOGS
@@ -95,14 +109,40 @@ class FirestoreSyncDataSource @Inject constructor(
                 SyncEntityType.HABIT_SCHEDULE -> COLLECTION_HABIT_SCHEDULES
                 else -> return@mapNotNull null
             }
-            userDoc.collection(collection).document(op.entityId)
+            val tombstone = mapOf(
+                "id" to op.entityId,
+                FIELD_IS_DELETED to true,
+                FIELD_DELETED_AT to op.updatedAt,
+                FIELD_UPDATED_AT to op.updatedAt
+            )
+            userDoc.collection(collection).document(op.entityId) to tombstone
         }
 
-        refs.chunked(MAX_BATCH_SIZE).forEach { chunk ->
+        tombstones.chunked(MAX_BATCH_SIZE).forEach { chunk ->
             val batch = firestore.batch()
-            chunk.forEach { ref -> batch.delete(ref) }
+            chunk.forEach { (ref, data) -> batch.set(ref, data) }
             batch.commit().await()
         }
+    }
+
+    private inline fun <T> partitionDeleted(
+        documents: List<DocumentSnapshot>,
+        parseEntity: (DocumentSnapshot) -> T?
+    ): Pair<Map<String, Long>, List<T>> {
+        val deleted = mutableMapOf<String, Long>()
+        val live = mutableListOf<T>()
+        for (doc in documents) {
+            if (doc.getBoolean(FIELD_IS_DELETED) == true) {
+                val docId = doc.getString("id") ?: doc.id
+                val deletedAt = doc.getLongValue(FIELD_DELETED_AT)
+                    ?: doc.getLongValue(FIELD_UPDATED_AT)
+                    ?: 0L
+                deleted[docId] = deletedAt
+            } else {
+                parseEntity(doc)?.let(live::add)
+            }
+        }
+        return deleted to live
     }
 
     private fun HabitEntity.toFirestoreMap(): Map<String, Any?> = mapOf(
@@ -117,7 +157,9 @@ class FirestoreSyncDataSource @Inject constructor(
         "isArchived" to isArchived,
         "createdAt" to createdAt,
         "updatedAt" to updatedAt,
-        "startDay" to startDay
+        "startDay" to startDay,
+        FIELD_IS_DELETED to false,
+        FIELD_DELETED_AT to null
     )
 
     private fun HabitLogEntity.toFirestoreMap(): Map<String, Any?> = mapOf(
@@ -128,7 +170,9 @@ class FirestoreSyncDataSource @Inject constructor(
         "isCompleted" to isCompleted,
         "note" to note,
         "completedAt" to completedAt,
-        "updatedAt" to updatedAt
+        "updatedAt" to updatedAt,
+        FIELD_IS_DELETED to false,
+        FIELD_DELETED_AT to null
     )
 
     private fun TaskEntity.toFirestoreMap(): Map<String, Any?> = mapOf(
@@ -141,14 +185,18 @@ class FirestoreSyncDataSource @Inject constructor(
         "isCompleted" to isCompleted,
         "createdAt" to createdAt,
         "completedAt" to completedAt,
-        "updatedAt" to updatedAt
+        "updatedAt" to updatedAt,
+        FIELD_IS_DELETED to false,
+        FIELD_DELETED_AT to null
     )
 
     private fun HabitScheduleEntity.toFirestoreMap(): Map<String, Any?> = mapOf(
         "habitId" to habitId,
         "effectiveFrom" to effectiveFrom,
         "weekdays" to weekdays,
-        "updatedAt" to updatedAt
+        "updatedAt" to updatedAt,
+        FIELD_IS_DELETED to false,
+        FIELD_DELETED_AT to null
     )
 
     private fun XpTransactionEntity.toFirestoreMap(): Map<String, Any?> = mapOf(
@@ -302,6 +350,9 @@ class FirestoreSyncDataSource @Inject constructor(
         const val COLLECTION_XP_TRANSACTIONS = "xp_transactions"
         const val COLLECTION_SETTINGS = "settings"
         const val DOC_APP_SETTINGS = "app_settings"
+        const val FIELD_IS_DELETED = "isDeleted"
+        const val FIELD_DELETED_AT = "deletedAt"
+        const val FIELD_UPDATED_AT = "updatedAt"
         const val MAX_BATCH_SIZE = 450
     }
 }
