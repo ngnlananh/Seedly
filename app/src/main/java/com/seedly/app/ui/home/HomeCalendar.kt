@@ -252,7 +252,7 @@ internal fun ProgressCard(done: Int, total: Int, isToday: Boolean) {
                 LinearProgressIndicator(
                     progress = { fraction },
                     modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                    color = colors.primary, trackColor = colors.primary.copy(alpha = 0.14f),
+                    color = colors.primary, trackColor = colors.primary.copy(alpha = 0.28f),
                     gapSize = 0.dp, drawStopIndicator = {}
                 )
                 val message = when {

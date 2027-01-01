@@ -49,11 +49,11 @@ fun AppSettingsTheme(settings: AppSettings, content: @Composable () -> Unit) {
         darkColorScheme(
             primary = Color(p.dark), onPrimary = Color(0xFF19291D),
             secondaryContainer = Color(p.darkBox), onSecondaryContainer = Color(p.dark),
-            background = Color(0xFF141C17), onBackground = Color(0xFFF0F5EF),
-            surface = Color(0xFF202B23), onSurface = Color(0xFFF0F5EF),
-            surfaceContainer = Color(0xFF29372D), surfaceVariant = Color(0xFF6F8074),
-            onSurfaceVariant = Color(0xFFB5C4B8), outline = Color(0xFF3E5043),
-            outlineVariant = Color(0xFF34453A), error = Color(0xFFF2A3A3)
+            background = Color(0xFF0F1512), onBackground = Color(0xFFF0F5EF),
+            surface = Color(0xFF243128), onSurface = Color(0xFFF0F5EF),
+            surfaceContainer = Color(0xFF2E3E32), surfaceVariant = Color(0xFF6F8074),
+            onSurfaceVariant = Color(0xFFC8D6CB), outline = Color(0xFF5F7866),
+            outlineVariant = Color(0xFF4E6455), error = Color(0xFFF2A3A3)
         )
     } else {
         lightColorScheme(
