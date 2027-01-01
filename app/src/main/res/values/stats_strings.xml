@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">Thống kê tiến bộ</string>
+    <string name="stats_tree_title">Cây của bạn</string>
+    <string name="stats_tree_level">Cấp %1$d · %2$s</string>
+    <string name="stats_stage_seed">Hạt giống</string>
+    <string name="stats_stage_sprout">Nảy mầm</string>
+    <string name="stats_stage_young">Cây non</string>
+    <string name="stats_stage_mature">Cây trưởng thành</string>
+    <string name="stats_tree_points">%1$d/%2$d điểm để lên cấp</string>
+    <string name="stats_tree_remaining">Còn %1$d điểm nữa để cây lên cấp!</string>
+    <string name="stats_tree_max">Cây của bạn đã trưởng thành! Tổng %1$d điểm</string>
+    <string name="stats_tree_description">Cây ở cấp %1$d: %2$s</string>
+    <string name="stats_tab_week">Tuần</string>
+    <string name="stats_tab_month">Tháng</string>
+    <string name="stats_tab_year">Năm</string>
+    <string name="stats_card_streak">Chuỗi hiện tại</string>
+    <string name="stats_card_done">Hoàn thành</string>
+    <string name="stats_card_rate">Tỷ lệ</string>
+    <string name="stats_days_count">%1$d ngày</string>
+    <string name="stats_heatmap_title">Lịch sử hoạt động</string>
+    <string name="stats_heatmap_hint">Chọn ngày để xem</string>
+    <string name="stats_legend_less">Ít</string>
+    <string name="stats_legend_more">Nhiều</string>
+    <string name="stats_month_short">T%1$d</string>
+    <string name="stats_week_n">Tuần %1$d</string>
+    <string name="stats_chart_week">Hoàn thành theo tuần</string>
+    <string name="stats_chart_month">Hoàn thành theo tháng</string>
+    <string name="stats_chart_year">Hoàn thành theo năm</string>
+    <string name="stats_featured_title">Thói quen nổi bật</string>
+    <string name="stats_featured_empty">Chưa có thói quen nào đến hạn trong kỳ này.</string>
+    <string name="stats_day_title">Ngày %1$s</string>
+    <string name="stats_day_empty">Không có hoạt động nào trong ngày này.</string>
+    <string name="stats_cell_description">%1$s: hoàn thành %2$d/%3$d</string>
+    <string name="stats_item_done">Đã hoàn thành</string>
+    <string name="stats_item_pending">Chưa hoàn thành</string>
+</resources>

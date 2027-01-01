@@ -12,7 +12,28 @@
           "package_name": "com.seedly.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "868379126336-k6rgtvkkqm5vht6td9ekpunluifqudlu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.seedly.app",
+            "certificate_hash": "1d501e8f1eb8feb0218b31821e13c4a327bb8da9"
+          }
+        },
+        {
+          "client_id": "868379126336-v22t09u5n5cvunlfqcrchcpvq85f8bdn.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.seedly.app",
+            "certificate_hash": "603eac5b7e59b41b1cbfd6c9b4b3e7790750b306"
+          }
+        },
+        {
+          "client_id": "868379126336-801bars4es2fd6mi16al19v3v0tobfnf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBFILGo_deG4_JE8ZfhW9ste59DX7KMrQI"
@@ -20,7 +41,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "868379126336-801bars4es2fd6mi16al19v3v0tobfnf.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
